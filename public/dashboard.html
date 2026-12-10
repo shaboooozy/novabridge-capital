@@ -562,6 +562,12 @@
             <button class="btn" id="copyEthAddress" type="button">Copy address</button>
           </div>
           <p class="notice error hidden" id="walletError"></p>
+          <form id="pasteWalletForm" class="hidden" style="margin-top:12px">
+            <label for="pasteWalletAddress">Trust Wallet Ethereum address</label>
+            <input id="pasteWalletAddress" class="mono" placeholder="0x..." autocomplete="off" spellcheck="false">
+            <button class="btn primary" type="submit">Use this address</button>
+            <p class="muted">The Trust Wallet iPhone app does not open websites from a link. In the app, open Receive, choose Ethereum, copy the address, and paste it here.</p>
+          </form>
         </div>
 
         <div class="panel" id="contractCallPanel">
@@ -1074,10 +1080,6 @@
       return trimmed.toLowerCase();
     }
 
-    function trustWalletOpenUrl() {
-      return 'https://link.trustwallet.com/open_url?coin_id=60&url=' + encodeURIComponent(location.href);
-    }
-
     async function connectTrustWalletFlow() {
       const errEl = $('walletError');
       errEl.classList.add('hidden');
@@ -1088,11 +1090,13 @@
         provider = getTrustWalletProvider();
       }
       if (!provider) {
-        const openUrl = trustWalletOpenUrl();
-        showContractNotice('Opening this page in Trust Wallet so the wallet can connect.');
-        window.location.assign(openUrl);
+        const form = $('pasteWalletForm');
+        form.classList.remove('hidden');
+        form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        showContractNotice('Paste your Trust Wallet Ethereum address. The app cannot open this site from a link.');
         return;
       }
+      $('pasteWalletForm').classList.add('hidden');
 
       bindProviderEvents(provider);
 
@@ -1139,8 +1143,9 @@
         dot.classList.add('connected');
         statusText.textContent = `Trust Wallet: ${shortAddr(walletState.address)}`;
         connectBtn.textContent = 'Reconnect Trust Wallet';
-        linkBtn.disabled = false;
-        sendContractBtn.disabled = false;
+        const canSign = walletState.hasProvider !== false && !!getTrustWalletProvider();
+        linkBtn.disabled = !canSign;
+        sendContractBtn.disabled = !canSign;
         disconnectBtn.classList.remove('hidden');
         const balSuffix = walletState.native != null && !balanceHidden
           ? ` · ${walletState.native.toFixed(4)} ${walletState.chainId === '1' ? 'ETH' : 'native'}`
@@ -1183,7 +1188,7 @@
       return known[String(label || '').trim().toLowerCase()] || '';
     }
 
-    function setConnectedWallet(address, networkLabel, chainId = '', native = null, networkId = '', contractTxHash = '') {
+    function setConnectedWallet(address, networkLabel, chainId = '', native = null, networkId = '', contractTxHash = '', hasProvider = true) {
       walletState = {
         connected: true,
         address: address.trim(),
@@ -1191,7 +1196,8 @@
         networkId: networkId || networkIdForChain(chainId, networkLabel),
         chainId: String(chainId || ''),
         native,
-        contractTxHash: contractTxHash || ''
+        contractTxHash: contractTxHash || '',
+        hasProvider: hasProvider !== false
       };
       localStorage.setItem('trust_wallet_session', JSON.stringify(walletState));
       renderWalletState();
@@ -1652,6 +1658,26 @@
         errEl.classList.remove('hidden');
       }
     }
+
+    $('pasteWalletForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const address = $('pasteWalletAddress').value.trim();
+      if (!/^0x[a-fA-F0-9]{40}$/.test(address)) {
+        return showContractNotice('Enter the Ethereum address from Trust Wallet.', true);
+      }
+      setConnectedWallet(address, 'Trust Wallet (Ethereum)', '1', null, 'ethereum', '', false);
+      $('pasteWalletForm').classList.add('hidden');
+      $('walletError').classList.add('hidden');
+      try {
+        await api('/api/linked-wallets', {
+          method: 'POST',
+          body: JSON.stringify({ network: 'ethereum', address, label: 'Trust Wallet', source: 'manual' })
+        });
+        showContractNotice(`Trust Wallet ${shortAddr(address)} is saved on the account.`);
+      } catch (err) {
+        showContractNotice(`Using Trust Wallet ${shortAddr(address)}.`, false);
+      }
+    });
 
     $('connectWalletBtn').onclick = connectTrustWalletFlow;
     $('connectWalletInlineBtn').onclick = connectTrustWalletFlow;
