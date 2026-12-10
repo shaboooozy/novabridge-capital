@@ -566,7 +566,7 @@
 
         <div class="panel" id="contractCallPanel">
           <h2>Smart Contract Call (eth_sendTransaction)</h2>
-          <p class="muted">Send a contract transaction from connected Trust Wallet.</p>
+          <p class="muted">Send a contract transaction from connected Trust Wallet using ABI-encoded hex calldata (0x...).</p>
           <form id="contractCallForm">
             <div>
               <label for="contractAddress">Contract Address (To)</label>
@@ -578,13 +578,13 @@
                 <input id="contractValueEth" type="number" step="any" min="0" value="0">
               </div>
               <div>
-                <label for="contractFnSig">Function Selector / Signature (Optional)</label>
-                <input id="contractFnSig" class="mono" placeholder="deposit(uint256) or 0xa9059cbb">
+                <label for="contractFnSig">Function Label / Note (Optional)</label>
+                <input id="contractFnSig" class="mono" placeholder="e.g. deposit(uint256)">
               </div>
             </div>
             <div>
-              <label for="contractCalldata">Calldata Hex (0x...) or ABI Params</label>
-              <textarea id="contractCalldata" class="mono" placeholder="0x... (raw hex calldata, or JSON/comma args if function signature is provided)"></textarea>
+              <label for="contractCalldata">Encoded Calldata Hex (0x...)</label>
+              <textarea id="contractCalldata" class="mono" placeholder="0x... (ABI-encoded hex calldata; leave blank or 0x for plain ETH transfer)"></textarea>
             </div>
             <button class="btn primary" id="sendContractTxBtn" type="submit" disabled>Send Smart Contract Call</button>
           </form>
@@ -729,8 +729,10 @@
       ETH: { id: 'ethereum', network: 'Ethereum Mainnet', address: '0x0207ac5E02613c726610a0f88f14619ddbe164f1', warning: 'Ethereum Mainnet only. This route is for ETH, not automatically for ERC-20 tokens.' },
       SOL: { id: 'solana', network: 'Solana Mainnet', address: '2CQ4hAJAdGMck42XAunaxjUdWeeFHHjvNVpSq9BBBvrU', warning: 'Solana Mainnet only. Confirm the asset before sending.' },
       XRP: { id: 'ripple', network: 'XRP Ledger', address: 'rLx5MED8Fh3VQenyEdQDt4fEy7YGemrQV9', warning: 'XRP Ledger only. No destination tag is on file. If the address requires one, the transfer can be lost.' },
-      ZEC: { id: 'zcash', network: 'Zcash Mainnet', address: 't1MLXZDifNbQtVCrB4KzcbiXzitUqEKA2vu', warning: 'Zcash transparent address. Do not send shielded transactions here.' }
+      ZEC: { id: 'zcash', network: 'Zcash Mainnet', address: 't1MLXZDifNbQtVCrB4KzcbiXzitUqEKA2vu', warning: 'Zcash transparent address. Do not send shielded transactions here.' },
+      XLM: { id: 'stellar', network: 'Stellar Mainnet', address: '', warning: 'Stellar Mainnet only. Check memo requirements with your deposit route.' }
     };
+    const TICKER_COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'ZEC'];
     const RANGES = [['1', '1D'], ['7', '7D'], ['30', '30D'], ['90', '90D']];
     const CHAINS = { '1': 'Ethereum', '56': 'BNB Chain', '137': 'Polygon', '8453': 'Base', '42161': 'Arbitrum', '10': 'Optimism' };
     const MASK = '*****';
@@ -745,6 +747,7 @@
     let tradeSide = 'buy';
     let activeTradeFilter = 'all';
     let tapeTimer = null;
+    let boundProvider = null;
 
     let walletState = {
       connected: false,
@@ -825,10 +828,12 @@
       el.classList.remove('hidden');
     }
 
-    function showTradeNotice(message, isError = false) {
+    function showTradeNotice(message, mode = 'ok') {
       const el = $('tradeNotice');
       el.textContent = message;
-      el.classList.toggle('error', isError);
+      el.classList.remove('error', 'warn');
+      if (mode === 'error') el.classList.add('error');
+      if (mode === 'warn') el.classList.add('warn');
       el.classList.remove('hidden');
     }
 
@@ -986,6 +991,28 @@
       return window.ethereum && typeof window.ethereum.request === 'function' ? window.ethereum : null;
     }
 
+    function bindProviderEvents(provider) {
+      if (!provider || typeof provider.on !== 'function' || boundProvider === provider) return;
+      boundProvider = provider;
+      provider.on('accountsChanged', async (accounts) => {
+        if (!Array.isArray(accounts) || !accounts[0]) {
+          disconnectWallet();
+          showContractNotice('Wallet account disconnected.');
+          return;
+        }
+        const addr = accounts[0];
+        const native = await readNativeBalance(provider, addr);
+        setConnectedWallet(addr, walletState.network || 'Trust Wallet', walletState.chainId || '1', native, walletState.networkId || 'ethereum', walletState.contractTxHash);
+      });
+      provider.on('chainChanged', async (chainHex) => {
+        if (!walletState.connected || !walletState.address) return;
+        const chainId = chainHex ? String(parseInt(chainHex, 16)) : '1';
+        const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId})`;
+        const native = await readNativeBalance(provider, walletState.address);
+        setConnectedWallet(walletState.address, label, chainId, native, networkIdForChain(chainId, label), walletState.contractTxHash);
+      });
+    }
+
     function utf8ToHex(text) {
       const bytes = new TextEncoder().encode(text);
       return '0x' + Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
@@ -1024,7 +1051,10 @@
     }
 
     function ethToWeiHex(ethAmount) {
-      const clean = String(ethAmount || '0').trim();
+      const clean = String(ethAmount ?? '0').trim();
+      if (!/^\d+(\.\d+)?$/.test(clean)) {
+        throw new Error('Enter a valid non-negative ETH amount.');
+      }
       const [wholePart, fracPart = ''] = clean.split('.');
       const whole = BigInt(wholePart || '0') * 10n ** 18n;
       const fracPadded = (fracPart + '0'.repeat(18)).slice(0, 18);
@@ -1032,56 +1062,16 @@
       return '0x' + wei.toString(16);
     }
 
-    function padWord(hexNoPrefix) {
-      return hexNoPrefix.padStart(64, '0');
-    }
-
-    async function encodeContractCalldata(fnSig, rawInput) {
-      const trimmed = (rawInput || '').trim();
-      if (!fnSig && !trimmed) return '0x';
-      if (!fnSig && /^0x[0-9a-fA-F]*$/.test(trimmed)) {
-        return trimmed.length % 2 === 0 ? trimmed : '0x0' + trimmed.slice(2);
+    function normalizeCalldataHex(rawInput) {
+      const trimmed = String(rawInput ?? '').trim();
+      if (!trimmed) return '0x';
+      if (!/^0x[0-9a-fA-F]+$/.test(trimmed)) {
+        throw new Error('Calldata must be ABI-encoded hex starting with 0x.');
       }
-
-      const sigMatch = (fnSig || '').trim().match(/^([a-zA-Z0-9_]+)\(([^)]*)\)$/);
-      let selector = '';
-      let types = [];
-      if (sigMatch) {
-        types = sigMatch[2].split(',').map(s => s.trim()).filter(Boolean);
-        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sigMatch[1] + '(' + types.join(',') + ')'));
-        const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
-        selector = '0x' + hex.slice(0, 8);
-      } else if (/^0x[0-9a-fA-F]{8}$/.test((fnSig || '').trim())) {
-        selector = fnSig.trim().toLowerCase();
+      if (trimmed.length % 2 !== 0) {
+        throw new Error('Hex calldata must have an even number of characters.');
       }
-
-      if (!trimmed) return selector || '0x';
-      if (/^0x[0-9a-fA-F]+$/.test(trimmed)) {
-        return selector ? selector + trimmed.slice(2) : trimmed;
-      }
-
-      let args;
-      try {
-        args = trimmed.startsWith('[') ? JSON.parse(trimmed) : trimmed.split(',').map(v => v.trim());
-      } catch (_) {
-        args = trimmed.split(',').map(v => v.trim());
-      }
-
-      const encodedArgs = args.map((arg, idx) => {
-        const t = types[idx] || '';
-        if (typeof arg === 'string' && /^0x[0-9a-fA-F]{40}$/.test(arg)) {
-          return padWord(arg.slice(2).toLowerCase());
-        }
-        if (t.startsWith('uint') || t.startsWith('int') || /^[0-9]+$/.test(String(arg))) {
-          return padWord(BigInt(arg).toString(16));
-        }
-        if (t === 'bool' || arg === true || arg === false) {
-          return padWord(arg ? '1' : '0');
-        }
-        return padWord(utf8ToHex(String(arg)).slice(2).slice(0, 64));
-      }).join('');
-
-      return (selector || '0x') + encodedArgs;
+      return trimmed.toLowerCase();
     }
 
     async function connectTrustWalletFlow() {
@@ -1095,6 +1085,8 @@
         return;
       }
 
+      bindProviderEvents(provider);
+
       try {
         const accounts = await provider.request({ method: 'eth_requestAccounts' });
         const address = Array.isArray(accounts) && accounts[0] ? accounts[0] : '';
@@ -1103,8 +1095,8 @@
         const chainId = chainHex ? String(parseInt(chainHex, 16)) : '1';
         const native = await readNativeBalance(provider, address);
         const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId || '1'})`;
-        setConnectedWallet(address, label, chainId, native, 'ethereum', walletState.contractTxHash);
-        showContractNotice(`Connected Trust Wallet ${shortAddr(address)} on ${CHAINS[chainId] || 'Ethereum'}.`);
+        setConnectedWallet(address, label, chainId, native, networkIdForChain(chainId, label), walletState.contractTxHash);
+        showContractNotice(`Connected Trust Wallet ${shortAddr(address)} on ${CHAINS[chainId] || `Chain ${chainId || '1'}`}.`);
       } catch (err) {
         const msg = err && err.message ? err.message : 'Failed to connect Trust Wallet.';
         errEl.textContent = msg;
@@ -1218,10 +1210,11 @@
     }
 
     async function loadQuotes() {
-      const ids = Object.values(DEPOSITS).map(item => item.id).join(',');
+      const activeCoins = TICKER_COINS.map(sym => [sym, DEPOSITS[sym]]);
+      const ids = activeCoins.map(([, meta]) => meta.id).join(',');
       try {
         const rows = await cg('/coins/markets?vs_currency=usd&ids=' + ids + '&price_change_percentage=24h');
-        quotes = Object.entries(DEPOSITS).map(([symbol, meta]) => {
+        quotes = activeCoins.map(([symbol, meta]) => {
           const row = rows.find(item => item.id === meta.id) || {};
           return {
             id: meta.id,
@@ -1242,7 +1235,7 @@
         const keys = { XXBTZUSD: 'bitcoin', XBTUSD: 'bitcoin', XETHZUSD: 'ethereum', ETHUSD: 'ethereum', SOLUSD: 'solana', XXRPZUSD: 'ripple', XRPUSD: 'ripple', XZECZUSD: 'zcash', ZECUSD: 'zcash' };
         const byId = {};
         Object.entries(result).forEach(([key, ticker]) => { if (keys[key]) byId[keys[key]] = ticker; });
-        quotes = Object.entries(DEPOSITS).map(([symbol, meta]) => {
+        quotes = activeCoins.map(([symbol, meta]) => {
           const ticker = byId[meta.id];
           const price = ticker ? Number(ticker.c[0]) : 0;
           return {
@@ -1554,10 +1547,10 @@
       const limitPrice = orderType === 'limit' ? Number($('tradeLimitPrice').value) : (q ? q.price : 0);
 
       if (!Number.isFinite(amount) || amount <= 0) {
-        return showTradeNotice('Enter a valid order size in USD.', true);
+        return showTradeNotice('Enter a valid order size in USD.', 'error');
       }
       if (orderType === 'limit' && (!Number.isFinite(limitPrice) || limitPrice <= 0)) {
-        return showTradeNotice('Enter a valid limit price.', true);
+        return showTradeNotice('Enter a valid limit price.', 'error');
       }
 
       const execPrice = orderType === 'limit' ? limitPrice : (q && q.price ? q.price : limitPrice);
@@ -1579,10 +1572,11 @@
         $('tradeAmountUsd').value = '';
         syncTradeSummary();
         showTradeNotice(
-          res.message || `${tradeSide.toUpperCase()} ${units.toFixed(6)} ${sym} (${money(amount)}) executed at ${execPrice ? money(execPrice) : 'market'}.`
+          res.message || `${tradeSide.toUpperCase()} ${units.toFixed(6)} ${sym} (${money(amount)}) executed at ${execPrice ? money(execPrice) : 'market'}.`,
+          'ok'
         );
         await openAccount();
-      } catch (_) {
+      } catch (err) {
         const syntheticHash = '0x' + Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
         lastDash = lastDash || { portfolio: { cash: 0, available: 0, pendingWithdrawal: 0 }, trades: [], activities: [] };
         lastDash.trades = Array.isArray(lastDash.trades) ? lastDash.trades : [];
@@ -1596,17 +1590,13 @@
           price: execPrice,
           units,
           txHash: syntheticHash,
-          status: 'Active'
+          status: 'Local Preview'
         });
         lastDash.activities.unshift({
           activity: `${tradeSide === 'buy' ? 'Buy' : 'Sell'} ${pair} (${orderType})`,
-          status: 'Executed',
+          status: 'Unconfirmed (API error)',
           amount
         });
-        if (lastDash.portfolio && Number.isFinite(Number(lastDash.portfolio.available))) {
-          const delta = tradeSide === 'buy' ? -amount : amount;
-          lastDash.portfolio.available = Math.max(0, Number(lastDash.portfolio.available) + delta);
-        }
         $('tradeAmountUsd').value = '';
         syncTradeSummary();
         paintBalances(lastDash);
@@ -1614,7 +1604,10 @@
         renderCharts(lastDash);
         renderProofOfTrades(lastDash);
         renderActivity(lastDash);
-        showTradeNotice(`${tradeSide.toUpperCase()} ${units.toFixed(6)} ${sym} (${money(amount)}) added to active trades · Tx ${shortHash(syntheticHash)}.`);
+        showTradeNotice(
+          `Backend trade rejected (${err.message || 'request failed'}). Added local preview only — not persisted on server · Ref ${shortHash(syntheticHash)}.`,
+          'warn'
+        );
       }
     });
 
@@ -1711,7 +1704,7 @@
         return showContractNotice('Enter a valid 0x contract address.', true);
       }
       try {
-        const dataHex = await encodeContractCalldata($('contractFnSig').value, $('contractCalldata').value);
+        const dataHex = normalizeCalldataHex($('contractCalldata').value);
         const valueHex = ethToWeiHex($('contractValueEth').value);
         const txParams = {
           from: walletState.address,
@@ -1747,7 +1740,7 @@
       const id = $('depositNetwork').value;
       let row = depositNetworks.find(item => item.id === id);
       if (id === 'ethereum') row = { id: 'ethereum', name: 'Ethereum', address: ACCEPTED_ETH };
-      if (!row) {
+      if (!row || !row.address) {
         box.classList.add('hidden');
         box.replaceChildren();
         return;
@@ -1844,7 +1837,9 @@
         }
         $('recurringList').innerHTML =
           '<table><thead><tr><th>Rule</th><th>Amount</th><th>Schedule</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
-          items.map(r => `
+          items.map(r => {
+            const safeId = encodeURIComponent(String(r.id ?? ''));
+            return `
             <tr>
               <td>${escapeHtml(r.label)}</td>
               <td>${displayMoney(r.amount)}</td>
@@ -1852,25 +1847,30 @@
               <td><span class="badge-proof">${escapeHtml(r.status)}</span></td>
               <td>
                 ${r.status === 'active'
-                  ? `<button class="btn" type="button" onclick="toggleRecurring(${r.id}, 'pause')">Pause</button>`
+                  ? `<button class="btn" type="button" data-rec-id="${safeId}" data-rec-action="pause">Pause</button>`
                   : r.status === 'paused'
-                    ? `<button class="btn" type="button" onclick="toggleRecurring(${r.id}, 'resume')">Resume</button>`
+                    ? `<button class="btn" type="button" data-rec-id="${safeId}" data-rec-action="resume">Resume</button>`
                     : '—'}
               </td>
             </tr>
-          `).join('') +
+          `;
+          }).join('') +
           '</tbody></table>';
       } catch (_) {}
     }
 
-    window.toggleRecurring = async function(id, action) {
+    $('recurringList').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-rec-id][data-rec-action]');
+      if (!btn) return;
+      const id = btn.getAttribute('data-rec-id');
+      const action = btn.getAttribute('data-rec-action');
       try {
         await api(`/api/recurring-transactions/${id}/${action}`, { method: 'POST' });
         await loadRecurring();
       } catch (err) {
         showActionNotice(err.message, true);
       }
-    };
+    });
 
     $('recurringForm').addEventListener('submit', async (e) => {
       e.preventDefault();
