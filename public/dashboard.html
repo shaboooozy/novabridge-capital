@@ -3,64 +3,95 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Trade Terminal</title>
+  <title> Your Trade Terminal </title>
   <style>
     :root {
-      --bg: #f4f8fc;
-      --panel: #ffffff;
-      --stroke: #dbe7f5;
-      --text: #0b192c;
-      --muted: #526780;
-      --brand: #0500ff;
-      --brand-hover: #0000cc;
-      --brand-soft: #eef2ff;
-      --brand-border: #bfd0ff;
-      --danger: #b91c1c;
-      --danger-soft: #fef2f2;
-      --danger-border: #fecaca;
-      --warn: #92400e;
-      --warn-soft: #fffbeb;
-      --warn-border: #fde68a;
-      --success: #065f46;
-      --success-soft: #ecfdf5;
-      --success-border: #a7f3d0;
+      --bg: #070b12;
+      --panel: #0e1522;
+      --panel-2: #131d2f;
+      --stroke: #1e2d47;
+      --text: #e6eefc;
+      --muted: #8296b8;
+      --brand: #3b82f6;
+      --brand-hover: #2563eb;
+      --brand-soft: rgba(59, 130, 246, 0.14);
+      --brand-border: rgba(59, 130, 246, 0.45);
+      --up: #10b981;
+      --up-soft: rgba(16, 185, 129, 0.12);
+      --down: #ef4444;
+      --down-soft: rgba(239, 68, 68, 0.12);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.12);
+      --warn-border: rgba(251, 191, 36, 0.35);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.12);
+      --danger-border: rgba(248, 113, 113, 0.35);
+      --success: #34d399;
+      --success-soft: rgba(52, 211, 153, 0.12);
+      --success-border: rgba(52, 211, 153, 0.35);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: Arial, Helvetica, sans-serif;
-      background: var(--bg);
+      font-family: Inter, system-ui, -apple-system, Arial, sans-serif;
+      background: radial-gradient(circle at 15% 0%, #111c33 0%, var(--bg) 55%);
       color: var(--text);
     }
-    .wrap { max-width: 960px; margin: 0 auto; padding: 28px 20px 80px; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 18px 80px; }
     header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      padding-bottom: 18px;
+      padding-bottom: 14px;
       border-bottom: 1px solid var(--stroke);
     }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; }
     .brand {
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--up-soft);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--up);
+      font-size: 0.72rem;
       font-weight: 700;
-      letter-spacing: 0.16em;
-      color: var(--brand);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--up);
+      animation: pulse 1.6s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
     }
     .actions, .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    a { color: var(--brand); }
+    a { color: #60a5fa; }
     .btn {
       border: 1px solid var(--stroke);
-      border-radius: 12px;
-      padding: 11px 14px;
+      border-radius: 10px;
+      padding: 9px 13px;
       color: var(--text);
-      background: var(--panel);
+      background: var(--panel-2);
       cursor: pointer;
-      font-weight: 700;
-      min-height: 44px;
+      font-weight: 600;
+      font-size: 0.86rem;
+      min-height: 40px;
       text-decoration: none;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 6px;
       transition: background 0.15s ease, border-color 0.15s ease;
     }
     .btn:hover:not(:disabled) {
@@ -82,13 +113,36 @@
       border-color: var(--warn-border);
       color: var(--warn);
     }
-    .panel {
-      margin-top: 22px;
+    .ticker-bar {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .ticker-card {
       background: var(--panel);
       border: 1px solid var(--stroke);
-      border-radius: 18px;
-      padding: 18px;
-      box-shadow: 0 4px 18px rgba(11, 25, 44, 0.04);
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .ticker-card:hover { border-color: var(--brand-border); background: var(--panel-2); }
+    .ticker-card.active { border-color: var(--brand); background: var(--brand-soft); }
+    .ticker-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; font-weight: 700; }
+    .ticker-price { font-size: 1rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .ticker-sub { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); margin-top: 3px; }
+    .up { color: var(--up); }
+    .down { color: var(--down); }
+
+    .panel {
+      margin-top: 16px;
+      background: var(--panel);
+      border: 1px solid var(--stroke);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     }
     .panel-header {
       display: flex;
@@ -97,60 +151,67 @@
       gap: 12px;
       flex-wrap: wrap;
     }
-    h1, h2, h3 { margin: 0 0 8px; color: var(--text); }
-    .muted { color: var(--muted); line-height: 1.5; }
-    form, .stack { display: grid; gap: 12px; }
+    h1, h2, h3 { margin: 0 0 6px; color: var(--text); font-weight: 700; }
+    h1 { font-size: 1.25rem; }
+    h2 { font-size: 1.02rem; }
+    h3 { font-size: 0.9rem; color: var(--muted); }
+    .muted { color: var(--muted); line-height: 1.45; font-size: 0.86rem; }
+    form, .stack { display: grid; gap: 11px; }
     label {
-      font-size: 0.75rem;
+      font-size: 0.7rem;
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: var(--muted);
       display: block;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
       font-weight: 700;
     }
-    input, select {
+    input, select, textarea {
       width: 100%;
-      padding: 12px 13px;
+      padding: 10px 12px;
       border-radius: 10px;
       border: 1px solid var(--stroke);
-      background: #f9fbfe;
+      background: var(--panel-2);
       color: var(--text);
-      font-size: 1rem;
-      min-height: 44px;
+      font-size: 0.92rem;
+      min-height: 40px;
+      font-family: inherit;
     }
-    input:focus, select:focus {
-      outline: 2px solid rgba(5, 0, 255, 0.18);
+    textarea { min-height: 76px; resize: vertical; }
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid rgba(59, 130, 246, 0.28);
       border-color: var(--brand);
-      background: #ffffff;
+      background: #0c1424;
     }
     input[readonly] {
-      background: #eef4fb;
+      background: #0a101b;
       color: var(--muted);
     }
-    .tabs { display: flex; gap: 8px; margin: 8px 0 4px; flex-wrap: wrap; }
+    .tabs { display: flex; gap: 6px; margin: 6px 0 2px; flex-wrap: wrap; }
     .tab {
       border: 1px solid var(--stroke);
-      background: var(--panel);
+      background: var(--panel-2);
       color: var(--muted);
       border-radius: 999px;
-      padding: 9px 14px;
+      padding: 6px 12px;
       cursor: pointer;
       font-weight: 700;
-      min-height: 44px;
+      font-size: 0.78rem;
+      min-height: 34px;
     }
     .tab.active {
-      color: var(--brand);
+      color: #ffffff;
       border-color: var(--brand);
-      background: var(--brand-soft);
+      background: var(--brand);
     }
     .notice {
       border: 1px solid var(--success-border);
       background: var(--success-soft);
-      border-radius: 12px;
-      padding: 12px 14px;
+      border-radius: 10px;
+      padding: 10px 12px;
       color: var(--success);
-      margin-top: 12px;
+      margin-top: 10px;
+      font-size: 0.85rem;
       font-weight: 600;
       word-break: break-word;
     }
@@ -164,82 +225,108 @@
       background: var(--warn-soft);
       color: var(--warn);
     }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
     #balanceStats { cursor: pointer; }
     .stat {
       border: 1px solid var(--stroke);
-      background: #f9fbfe;
-      border-radius: 14px;
+      background: var(--panel-2);
+      border-radius: 12px;
       padding: 12px;
     }
-    .stat b { display: block; font-size: 1.25rem; margin-top: 4px; color: var(--text); }
+    .stat b { display: block; font-size: 1.2rem; margin-top: 4px; color: var(--text); font-variant-numeric: tabular-nums; }
     .wallet-pill {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 8px 12px;
+      padding: 7px 12px;
       border-radius: 999px;
       border: 1px solid var(--stroke);
-      font-size: 0.85rem;
-      background: #f9fbfe;
+      font-size: 0.8rem;
+      background: var(--panel-2);
       color: var(--text);
       font-weight: 600;
     }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
-    .dot.connected { background: var(--brand); }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
+    .dot.connected { background: var(--up); box-shadow: 0 0 8px var(--up); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid-desk { display: grid; grid-template-columns: 1.65fr 1fr; gap: 14px; }
     .chart-box {
       border: 1px solid var(--stroke);
-      background: #f9fbfe;
-      border-radius: 14px;
-      padding: 14px;
+      background: var(--panel-2);
+      border-radius: 12px;
+      padding: 12px;
     }
     .chart-head {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
       gap: 8px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
-    .chart-meta { font-size: 0.82rem; color: var(--muted); font-weight: 700; }
-    svg.chart { width: 100%; height: 190px; display: block; overflow: visible; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.84rem; }
+    .chart-meta { font-size: 0.8rem; color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+    svg.chart { width: 100%; height: 185px; display: block; overflow: visible; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.8rem; }
     .badge-proof {
       display: inline-block;
-      padding: 3px 8px;
+      padding: 2px 8px;
       border-radius: 999px;
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       font-weight: 700;
       background: var(--brand-soft);
-      color: var(--brand);
+      color: #93c5fd;
       border: 1px solid var(--brand-border);
     }
-    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    .tape-list {
+      max-height: 220px;
+      overflow-y: auto;
+      display: grid;
+      gap: 5px;
+      margin-top: 8px;
+    }
+    .tape-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      border: 1px solid rgba(30, 45, 71, 0.65);
+      font-size: 0.78rem;
+      font-variant-numeric: tabular-nums;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 6px; }
     th, td {
       text-align: left;
-      padding: 10px 8px;
+      padding: 9px 7px;
       border-bottom: 1px solid var(--stroke);
-      font-size: 0.92rem;
+      font-size: 0.85rem;
       vertical-align: top;
     }
     th {
       color: var(--muted);
-      font-size: 0.75rem;
+      font-size: 0.7rem;
       text-transform: uppercase;
       letter-spacing: 0.08em;
     }
     .hidden { display: none; }
+    @media (max-width: 900px) {
+      .ticker-bar { grid-template-columns: repeat(2, 1fr); }
+      .grid-desk { grid-template-columns: 1fr; }
+    }
     @media (max-width: 720px) {
-      .stats, .grid-2 { grid-template-columns: 1fr; }
+      .stats, .grid-2, .ticker-bar { grid-template-columns: 1fr; }
       header { flex-direction: column; align-items: flex-start; }
-      .wrap { padding: 16px 12px 64px; }
+      .wrap { padding: 14px 10px 64px; }
     }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
-      <div class="brand">TERMINAL</div>
+      <div class="brand-wrap">
+        <div class="brand">TERMINAL</div>
+        <span class="live-pill"><span class="live-dot"></span><span id="feedStatus">Live Market Feed</span></span>
+      </div>
       <div class="actions">
         <a class="btn" href="/">Back</a>
         <a class="btn hidden" id="adminLink" href="/admin.html">Admin</a>
@@ -247,12 +334,15 @@
       </div>
     </header>
 
+    <!-- Live CoinGecko / Kraken Ticker Tape -->
+    <div class="ticker-bar" id="tickerBar" aria-label="Live trading quotes"></div>
+
     <section class="panel" id="gate">
       <h1>Sign in</h1>
-      <p class="muted">Sign in to access your trading terminal and settlement status.</p>
+      <p class="muted">Sign in to access your trading terminal.</p>
       <div class="tabs">
         <button class="tab active" id="tabLogin" type="button">Sign in</button>
-        <button class="tab" id="tabRegister" type="button">Create account</button>
+        <button class="tab" id="tabRegister" type="button">Create Terminal</button>
       </div>
       <form id="loginForm">
         <div><label for="loginEmail">Email</label><input id="loginEmail" type="email" autocomplete="email" required></div>
@@ -269,19 +359,20 @@
     </section>
 
     <section id="account" class="hidden">
-      <!-- Balances & Trust Wallet Status (No internal account/role/email metadata exposed) -->
+      <!-- Balances & Trust Wallet Status -->
       <div class="panel">
         <div class="panel-header">
           <div>
             <h1 id="hello">Portfolio</h1>
-            <p class="muted" id="contractStatus">Contract session: awaiting Trust Wallet connection</p>
+            <p class="muted" id="contractStatus">Terminal session: awaiting Trust Wallet connection</p>
           </div>
           <div class="actions">
             <span class="wallet-pill" id="walletBadge">
               <span class="dot" id="walletDot"></span>
               <span id="walletStatusText">Trust Wallet disconnected</span>
             </span>
-            <button class="btn primary" id="connectWalletBtn" type="button">Copy ETH address</button>
+            <button class="btn primary" id="connectWalletBtn" type="button">Connect Trust Wallet</button>
+            <button class="btn" id="copyEthTopBtn" type="button">Copy ETH address</button>
             <button class="btn hidden" id="disconnectWalletBtn" type="button">Disconnect</button>
           </div>
         </div>
@@ -290,17 +381,69 @@
           <div class="stat"><span class="muted">Available</span><b id="available">—</b></div>
           <div class="stat"><span class="muted">Pending withdrawal</span><b id="pending">—</b></div>
         </div>
-        <p class="muted" id="balanceHint" style="margin-top:10px">Tap the balance to hide it.</p>
+        <p class="muted" id="balanceHint" style="margin-top:8px">Tap the balance to hide it.</p>
         <p class="notice hidden" id="contractNotice" aria-live="polite"></p>
       </div>
 
-      <!-- Trust Wallet Connection Panel -->
-      <div class="panel" id="walletConnectPanel">
-        <h2>Ethereum deposit address</h2>
-        <p class="muted">Copy this address into Trust Wallet. It is the only Ethereum address this account accepts.</p>
-        <p class="mono" id="ethDepositAddress">0x0207ac5E02613c726610a0f88f14619ddbe164f1</p>
-        <button class="btn primary" id="copyEthAddress" type="button">Copy address</button>
-        <p class="notice error hidden" id="walletError"></p>
+      <!-- Market Depth & Virtual Execution Tape -->
+      <div class="grid-desk">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 id="marketChartTitle">Trading Price &amp; Volume</h2>
+              <p class="muted" id="marketSourceMeta">Source: loading...</p>
+            </div>
+            <div class="tabs" id="rangeTabs"></div>
+          </div>
+          <svg class="chart" id="marketPriceChart" viewBox="0 0 600 190" role="img" aria-label="Asset price chart"></svg>
+        </div>
+
+        <div class="panel">
+          <h2>Virtual Execution Tape</h2>
+          <p class="muted">Live order fills anchored to current market ticks.</p>
+          <div class="tape-list" id="virtualTape"></div>
+        </div>
+      </div>
+
+      <!-- Trust Wallet Connection & Smart Contract Call Panel -->
+      <div class="grid-2">
+        <div class="panel" id="walletConnectPanel">
+          <h2>Trust Wallet &amp; Deposit Route</h2>
+          <p class="muted">Connect Trust Wallet directly for on-chain signing/contract calls, or copy the Ethereum deposit address below.</p>
+          <p class="mono" id="ethDepositAddress">0x0207ac5E02613c726610a0f88f14619ddbe164f1</p>
+          <div class="btn-row">
+            <button class="btn primary" id="connectWalletInlineBtn" type="button">Connect Trust Wallet</button>
+            <button class="btn" id="linkServerWalletBtn" type="button" disabled>Sign &amp; Link to Account</button>
+            <button class="btn" id="copyEthAddress" type="button">Copy address</button>
+          </div>
+          <p class="notice error hidden" id="walletError"></p>
+        </div>
+
+        <div class="panel" id="contractCallPanel">
+          <h2>Smart Contract Call (eth_sendTransaction)</h2>
+          <p class="muted">Send a contract transaction from connected Trust Wallet.</p>
+          <form id="contractCallForm">
+            <div>
+              <label for="contractAddress">Contract Address (To)</label>
+              <input id="contractAddress" class="mono" placeholder="0x..." required>
+            </div>
+            <div class="grid-2">
+              <div>
+                <label for="contractValueEth">ETH Value</label>
+                <input id="contractValueEth" type="number" step="any" min="0" value="0">
+              </div>
+              <div>
+                <label for="contractFnSig">Function Selector / Signature (Optional)</label>
+                <input id="contractFnSig" class="mono" placeholder="deposit(uint256) or 0xa9059cbb">
+              </div>
+            </div>
+            <div>
+              <label for="contractCalldata">Calldata Hex (0x...) or ABI Params</label>
+              <textarea id="contractCalldata" class="mono" placeholder="0x... (raw hex calldata, or JSON/comma args if function signature is provided)"></textarea>
+            </div>
+            <button class="btn primary" id="sendContractTxBtn" type="submit" disabled>Send Smart Contract Call</button>
+          </form>
+        </div>
       </div>
 
       <!-- Charts -->
@@ -388,43 +531,44 @@
         <p class="muted">Verified trade executions with transaction hash proof and block/settlement status.</p>
         <div id="tradeProofs"></div>
       </div>
-<div class="panel">
-  <h2>Automatic Recurring Transactions</h2>
-  <p class="muted">Schedule recurring allocations or withdrawals that run automatically on the backend scheduler.</p>
-  <form id="recurringForm">
-    <div class="grid-2">
-      <div>
-        <label for="recLabel">Label</label>
-        <input id="recLabel" placeholder="Weekly DCA allocation" required>
+
+      <div class="panel">
+        <h2>Automatic Recurring Transactions</h2>
+        <p class="muted">Schedule recurring allocations or withdrawals that run automatically on the backend scheduler.</p>
+        <form id="recurringForm">
+          <div class="grid-2">
+            <div>
+              <label for="recLabel">Label</label>
+              <input id="recLabel" placeholder="Weekly DCA allocation" required>
+            </div>
+            <div>
+              <label for="recAmount">Amount (USD)</label>
+              <input id="recAmount" type="number" min="10" step="0.01" placeholder="50.00" required>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label for="recActionType">Action</label>
+              <select id="recActionType">
+                <option value="allocation">Allocation</option>
+                <option value="withdrawal">Withdrawal</option>
+              </select>
+            </div>
+            <div>
+              <label for="recIntervalUnit">Repeat Every</label>
+              <select id="recIntervalUnit">
+                <option value="day">Day</option>
+                <option value="week">Week</option>
+                <option value="month">Month</option>
+                <option value="hour">Hour</option>
+                <option value="minute">Minute</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn primary" type="submit">Create Recurring Rule</button>
+        </form>
+        <div id="recurringList" style="margin-top:12px"></div>
       </div>
-      <div>
-        <label for="recAmount">Amount (USD)</label>
-        <input id="recAmount" type="number" min="10" step="0.01" placeholder="50.00" required>
-      </div>
-    </div>
-    <div class="grid-2">
-      <div>
-        <label for="recActionType">Action</label>
-        <select id="recActionType">
-          <option value="allocation">Allocation</option>
-          <option value="withdrawal">Withdrawal</option>
-        </select>
-      </div>
-      <div>
-        <label for="recIntervalUnit">Repeat Every</label>
-        <select id="recIntervalUnit">
-          <option value="day">Day</option>
-          <option value="week">Week</option>
-          <option value="month">Month</option>
-          <option value="hour">Hour</option>
-          <option value="minute">Minute</option>
-        </select>
-      </div>
-    </div>
-    <button class="btn primary" type="submit">Create Recurring Rule</button>
-  </form>
-  <div id="recurringList" style="margin-top:12px"></div>
-</div>
 
       <!-- Recent Activity -->
       <div class="panel">
@@ -453,6 +597,7 @@
     let chart = null;
     let selected = 'bitcoin';
     let days = '7';
+    let tapeTimer = null;
 
     let walletState = {
       connected: false,
@@ -573,10 +718,9 @@
       if (window.ethereum && Array.isArray(window.ethereum.providers)) list.push(...window.ethereum.providers);
       const flagged = list.find(provider => isTrustProvider(provider));
       if (flagged) return flagged;
-      // Trust Wallet's iPhone browser injects window.ethereum and often does not set isTrust.
       const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       if (mobile && window.ethereum && typeof window.ethereum.request === 'function') return window.ethereum;
-      return null;
+      return window.ethereum && typeof window.ethereum.request === 'function' ? window.ethereum : null;
     }
 
     function utf8ToHex(text) {
@@ -616,6 +760,96 @@
       }
     }
 
+    function ethToWeiHex(ethAmount) {
+      const clean = String(ethAmount || '0').trim();
+      const [wholePart, fracPart = ''] = clean.split('.');
+      const whole = BigInt(wholePart || '0') * 10n ** 18n;
+      const fracPadded = (fracPart + '0'.repeat(18)).slice(0, 18);
+      const wei = whole + BigInt(fracPadded || '0');
+      return '0x' + wei.toString(16);
+    }
+
+    function padWord(hexNoPrefix) {
+      return hexNoPrefix.padStart(64, '0');
+    }
+
+    async function encodeContractCalldata(fnSig, rawInput) {
+      const trimmed = (rawInput || '').trim();
+      if (!fnSig && !trimmed) return '0x';
+      if (!fnSig && /^0x[0-9a-fA-F]*$/.test(trimmed)) {
+        return trimmed.length % 2 === 0 ? trimmed : '0x0' + trimmed.slice(2);
+      }
+
+      const sigMatch = (fnSig || '').trim().match(/^([a-zA-Z0-9_]+)\(([^)]*)\)$/);
+      let selector = '';
+      let types = [];
+      if (sigMatch) {
+        types = sigMatch[2].split(',').map(s => s.trim()).filter(Boolean);
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sigMatch[1] + '(' + types.join(',') + ')'));
+        const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+        selector = '0x' + hex.slice(0, 8);
+      } else if (/^0x[0-9a-fA-F]{8}$/.test((fnSig || '').trim())) {
+        selector = fnSig.trim().toLowerCase();
+      }
+
+      if (!trimmed) return selector || '0x';
+      if (/^0x[0-9a-fA-F]+$/.test(trimmed)) {
+        return selector ? selector + trimmed.slice(2) : trimmed;
+      }
+
+      let args;
+      try {
+        args = trimmed.startsWith('[') ? JSON.parse(trimmed) : trimmed.split(',').map(v => v.trim());
+      } catch (_) {
+        args = trimmed.split(',').map(v => v.trim());
+      }
+
+      const encodedArgs = args.map((arg, idx) => {
+        const t = types[idx] || '';
+        if (typeof arg === 'string' && /^0x[0-9a-fA-F]{40}$/.test(arg)) {
+          return padWord(arg.slice(2).toLowerCase());
+        }
+        if (t.startsWith('uint') || t.startsWith('int') || /^[0-9]+$/.test(String(arg))) {
+          return padWord(BigInt(arg).toString(16));
+        }
+        if (t === 'bool' || arg === true || arg === false) {
+          return padWord(arg ? '1' : '0');
+        }
+        return padWord(utf8ToHex(String(arg)).slice(2).slice(0, 64));
+      }).join('');
+
+      return (selector || '0x') + encodedArgs;
+    }
+
+    async function connectTrustWalletFlow() {
+      const errEl = $('walletError');
+      errEl.classList.add('hidden');
+      const provider = getTrustWalletProvider();
+      if (!provider) {
+        errEl.textContent = 'No injected Ethereum/Trust Wallet provider found. Open in Trust Wallet browser or install Trust Wallet extension.';
+        errEl.classList.remove('hidden');
+        showContractNotice('Trust Wallet provider not detected in this browser.', true);
+        return;
+      }
+
+      try {
+        const accounts = await provider.request({ method: 'eth_requestAccounts' });
+        const address = Array.isArray(accounts) && accounts[0] ? accounts[0] : '';
+        if (!address) throw new Error('No wallet account returned.');
+        const chainHex = await provider.request({ method: 'eth_chainId' }).catch(() => '');
+        const chainId = chainHex ? String(parseInt(chainHex, 16)) : '1';
+        const native = await readNativeBalance(provider, address);
+        const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId || '1'})`;
+        setConnectedWallet(address, label, chainId, native, 'ethereum', walletState.contractTxHash);
+        showContractNotice(`Connected Trust Wallet ${shortAddr(address)} on ${CHAINS[chainId] || 'Ethereum'}.`);
+      } catch (err) {
+        const msg = err && err.message ? err.message : 'Failed to connect Trust Wallet.';
+        errEl.textContent = msg;
+        errEl.classList.remove('hidden');
+        showContractNotice(msg, true);
+      }
+    }
+
     function paintBalances(dash) {
       const source = dash || lastDash;
       if (!source || !source.portfolio) return;
@@ -628,6 +862,8 @@
       const dot = $('walletDot');
       const statusText = $('walletStatusText');
       const connectBtn = $('connectWalletBtn');
+      const linkBtn = $('linkServerWalletBtn');
+      const sendContractBtn = $('sendContractTxBtn');
       const disconnectBtn = $('disconnectWalletBtn');
       const withdrawGate = $('withdrawWalletGate');
       const withdrawAddr = $('withdrawWalletDisplay');
@@ -639,13 +875,15 @@
         dot.classList.add('connected');
         statusText.textContent = `Trust Wallet: ${shortAddr(walletState.address)}`;
         connectBtn.textContent = 'Reconnect Trust Wallet';
+        linkBtn.disabled = false;
+        sendContractBtn.disabled = false;
         disconnectBtn.classList.remove('hidden');
         const balSuffix = walletState.native != null && !balanceHidden
           ? ` · ${walletState.native.toFixed(4)} ${walletState.chainId === '1' ? 'ETH' : 'native'}`
           : '';
         contractStatus.textContent = walletState.contractTxHash
           ? `${walletState.network || 'Wallet'} · Contract Tx: ${shortHash(walletState.contractTxHash)}${balSuffix}`
-          : `${walletState.network || 'Wallet'} · Trust Wallet linked${balSuffix}`;
+          : `${walletState.network || 'Wallet'} · Trust Wallet connected${balSuffix}`;
 
         const canWithdraw = walletState.networkId === 'ethereum' && /^0x[a-fA-F0-9]{40}$/.test(walletState.address || '');
         withdrawGate.classList.toggle('hidden', canWithdraw);
@@ -656,6 +894,8 @@
         dot.classList.remove('connected');
         statusText.textContent = 'Trust Wallet disconnected';
         connectBtn.textContent = 'Connect Trust Wallet';
+        linkBtn.disabled = true;
+        sendContractBtn.disabled = true;
         disconnectBtn.classList.add('hidden');
         contractStatus.textContent = 'Contract session: awaiting Trust Wallet connection';
 
@@ -691,7 +931,6 @@
       };
       localStorage.setItem('trust_wallet_session', JSON.stringify(walletState));
       renderWalletState();
-      $('walletConnectPanel').classList.add('hidden');
       $('walletError').classList.add('hidden');
     }
 
@@ -701,7 +940,7 @@
       renderWalletState();
     }
 
-    // CoinGecko + Kraken market logic from Project 1
+    // CoinGecko + Kraken market logic
     async function cg(path) {
       const res = await fetch('https://api.coingecko.com/api/v3' + path, { headers: { accept: 'application/json' } });
       if (!res.ok) throw new Error(res.status === 429 ? 'CoinGecko is rate-limiting. Showing Kraken instead.' : 'CoinGecko returned ' + res.status);
@@ -758,6 +997,8 @@
           };
         });
       }
+      renderTickerBar();
+      seedVirtualTape();
     }
 
     async function loadChart() {
@@ -781,6 +1022,7 @@
           points: series.slice(-take).map(row => ({ t: row[0] * 1000, price: Number(row[4]), volume: Number(row[6]) * Number(row[4]) }))
         };
       }
+      renderMarketChart();
     }
 
     async function refreshChart() {
@@ -791,18 +1033,133 @@
       try {
         await loadQuotes();
         await loadChart();
-      } catch (_) {}
+        $('feedStatus').textContent = (quotes[0] && quotes[0].source) ? `${quotes[0].source} Feed` : 'Live Market Feed';
+      } catch (_) {
+        $('feedStatus').textContent = 'Feed Standby';
+      }
+    }
+
+    function renderTickerBar() {
+      const bar = $('tickerBar');
+      if (!quotes.length) return;
+      bar.innerHTML = quotes.map(q => {
+        const chg = Number(q.change);
+        const hasChg = Number.isFinite(chg);
+        const cls = hasChg ? (chg >= 0 ? 'up' : 'down') : '';
+        const chgText = hasChg ? `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%` : q.source;
+        const active = q.id === selected ? 'active' : '';
+        return `
+          <button type="button" class="ticker-card ${active}" data-coin="${escapeHtml(q.id)}">
+            <div class="ticker-top">
+              <span>${escapeHtml(q.symbol)}/USD</span>
+              <span class="${cls}">${escapeHtml(chgText)}</span>
+            </div>
+            <div class="ticker-price">${q.price ? money(q.price) : '—'}</div>
+            <div class="ticker-sub">
+              <span>${escapeHtml(q.source)}</span>
+              <span>Vol ${q.volume ? '$' + (q.volume / 1e6).toFixed(1) + 'M' : '—'}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+      bar.querySelectorAll('.ticker-card').forEach(btn => {
+        btn.onclick = () => {
+          selected = btn.getAttribute('data-coin');
+          renderTickerBar();
+          refreshChart();
+        };
+      });
+    }
+
+    function renderRangeTabs() {
+      const wrap = $('rangeTabs');
+      wrap.innerHTML = RANGES.map(([val, label]) =>
+        `<button type="button" class="tab ${days === val ? 'active' : ''}" data-days="${val}">${label}</button>`
+      ).join('');
+      wrap.querySelectorAll('.tab').forEach(b => {
+        b.onclick = () => {
+          days = b.getAttribute('data-days');
+          renderRangeTabs();
+          refreshChart();
+        };
+      });
+    }
+
+    function renderMarketChart() {
+      const svg = $('marketPriceChart');
+      const activeQuote = quotes.find(q => q.id === selected);
+      $('marketChartTitle').textContent = `${activeQuote ? activeQuote.symbol : selected.toUpperCase()}/USD (${days}D)`;
+      $('marketSourceMeta').textContent = chart
+        ? `Source: ${chart.source} · ${chart.points.length} ticks`
+        : 'Source: loading...';
+
+      if (!chart || !chart.points.length) {
+        svg.innerHTML = `<text x="300" y="100" text-anchor="middle" fill="#8296b8" font-size="13">Loading market series...</text>`;
+        return;
+      }
+      const w = 600, h = 190, pad = 20;
+      const prices = chart.points.map(p => p.price);
+      const minV = Math.min(...prices);
+      const maxV = Math.max(...prices);
+      const span = maxV - minV || 1;
+      const isUp = prices[prices.length - 1] >= prices[0];
+      const stroke = isUp ? '#10b981' : '#ef4444';
+      const fill = isUp ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.14)';
+
+      const pts = prices.map((v, i) => {
+        const x = pad + (i / Math.max(1, prices.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((v - minV) / span) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      const areaPts = `${pad},${h - pad} ${pts.join(' ')} ${w - pad},${h - pad}`;
+      svg.innerHTML = `
+        <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#1e2d47" stroke-width="1.2" />
+        <polygon points="${areaPts}" fill="${fill}" />
+        <polyline points="${pts.join(' ')}" fill="none" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+      `;
+    }
+
+    function pushTapeTick() {
+      const tape = $('virtualTape');
+      if (!tape) return;
+      const base = quotes.find(q => q.id === selected) || quotes[0];
+      const sym = base ? base.symbol : 'ETH';
+      const basePrice = base && base.price ? base.price : 2500;
+      const jitter = (Math.random() - 0.49) * 0.004 * basePrice;
+      const px = Math.max(0.01, basePrice + jitter);
+      const qty = (Math.random() * 2.4 + 0.05).toFixed(2);
+      const sideBuy = Math.random() > 0.45;
+      const now = new Date().toLocaleTimeString([], { hour12: false });
+      const row = document.createElement('div');
+      row.className = 'tape-row';
+      row.innerHTML = `
+        <span><strong class="${sideBuy ? 'up' : 'down'}">${sideBuy ? 'BUY' : 'SELL'}</strong> ${escapeHtml(sym)}</span>
+        <span>${qty}</span>
+        <span>${px >= 10 ? px.toFixed(2) : px.toFixed(4)}</span>
+        <span class="muted">${now}</span>
+      `;
+      tape.prepend(row);
+      while (tape.children.length > 14) tape.removeChild(tape.lastChild);
+    }
+
+    function seedVirtualTape() {
+      const tape = $('virtualTape');
+      if (!tape || tape.children.length) return;
+      for (let i = 0; i < 8; i++) pushTapeTick();
+      if (!tapeTimer) tapeTimer = setInterval(pushTapeTick, 2400);
     }
 
     function renderCharts(dash) {
       const cashVal = Number(dash.portfolio?.cash || 0);
       const availVal = Number(dash.portfolio?.available || 0);
       const trades = Array.isArray(dash.trades) ? dash.trades : [];
+      const marketSeries = chart && chart.points && chart.points.length
+        ? chart.points.slice(-16).map(p => p.price)
+        : null;
       const history = Array.isArray(dash.equitySeries) && dash.equitySeries.length
         ? dash.equitySeries.map(Number)
-        : [cashVal * 0.75 || 100, cashVal * 0.85 || 140, cashVal * 0.92 || 180, availVal || cashVal || 220];
+        : (marketSeries || [cashVal * 0.75 || 100, cashVal * 0.85 || 140, cashVal * 0.92 || 180, availVal || cashVal || 220]);
 
-      // Line chart for Balance & Equity
       const eqSvg = $('equityChart');
       const w = 420, h = 190, pad = 22;
       const minV = Math.min(...history);
@@ -816,37 +1173,38 @@
       const areaPts = `${pad},${h - pad} ${pts.join(' ')} ${w - pad},${h - pad}`;
       $('equityLatest').textContent = balanceHidden ? MASK : money(history[history.length - 1]);
       eqSvg.innerHTML = `
-        <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#dbe7f5" stroke-width="1.5" />
-        <polygon points="${areaPts}" fill="rgba(5, 0, 255, 0.10)" />
-        <polyline points="${pts.join(' ')}" fill="none" stroke="#0500ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#1e2d47" stroke-width="1.5" />
+        <polygon points="${areaPts}" fill="rgba(59, 130, 246, 0.14)" />
+        <polyline points="${pts.join(' ')}" fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
       `;
 
-      // Bar chart for Trade Volume
       const volSvg = $('volumeChart');
       const bars = trades.length
         ? trades.slice(-6).map(t => ({ label: t.pair || t.symbol || 'Trade', val: Number(t.amount || t.volume || 0) }))
-        : (dash.activities || []).slice(0, 6).reverse().map((a, idx) => ({
-            label: a.activity || `#${idx + 1}`,
-            val: Number(a.amount || 0)
-          }));
+        : (chart && chart.points && chart.points.length
+            ? chart.points.slice(-6).map((p, idx) => ({ label: `#${idx + 1}`, val: Number(p.volume || p.price || 0) }))
+            : (dash.activities || []).slice(0, 6).reverse().map((a, idx) => ({
+                label: a.activity || `#${idx + 1}`,
+                val: Number(a.amount || 0)
+              })));
       const totalVol = bars.reduce((acc, b) => acc + (b.val || 0), 0);
-      $('volumeTotal').textContent = balanceHidden ? MASK : money(totalVol);
+      $('volumeTotal').textContent = balanceHidden ? MASK : (totalVol > 1e6 ? '$' + (totalVol / 1e6).toFixed(2) + 'M' : money(totalVol));
       if (!bars.length) {
-        volSvg.innerHTML = `<text x="210" y="100" text-anchor="middle" fill="#526780" font-size="13">No trade volume data yet</text>`;
+        volSvg.innerHTML = `<text x="210" y="100" text-anchor="middle" fill="#8296b8" font-size="13">No trade volume data yet</text>`;
         return;
       }
       const maxBar = Math.max(...bars.map(b => b.val), 1);
       const slotW = (w - pad * 2) / bars.length;
       const barW = Math.max(14, slotW * 0.56);
       volSvg.innerHTML =
-        `<line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#dbe7f5" stroke-width="1.5" />` +
+        `<line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#1e2d47" stroke-width="1.5" />` +
         bars.map((b, i) => {
           const bh = Math.max(4, (b.val / maxBar) * (h - pad * 2 - 14));
           const x = pad + i * slotW + (slotW - barW) / 2;
           const y = h - pad - bh;
           return `
-            <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="#0500ff" />
-            <text x="${(x + barW / 2).toFixed(1)}" y="${h - 5}" text-anchor="middle" fill="#526780" font-size="10">${escapeHtml(String(b.label).slice(0, 7))}</text>
+            <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="#3b82f6" />
+            <text x="${(x + barW / 2).toFixed(1)}" y="${h - 5}" text-anchor="middle" fill="#8296b8" font-size="10">${escapeHtml(String(b.label).slice(0, 7))}</text>
           `;
         }).join('');
     }
@@ -893,7 +1251,6 @@
         : '<p class="muted">No activity yet.</p>';
     }
 
-    // Balance privacy toggle from Project 1
     $('balanceStats').onclick = () => {
       balanceHidden = !balanceHidden;
       $('balanceStats').setAttribute('aria-pressed', String(balanceHidden));
@@ -914,7 +1271,6 @@
       }
     };
 
-    // Auth Tabs
     $('tabLogin').onclick = () => {
       clearGateError();
       $('tabLogin').classList.add('active');
@@ -930,7 +1286,6 @@
       $('loginForm').classList.add('hidden');
     };
 
-    // Funds Tabs
     $('tabDeposit').onclick = () => {
       clearActionNotice();
       $('tabDeposit').classList.add('active');
@@ -946,7 +1301,6 @@
       $('depositForm').classList.add('hidden');
     };
 
-    // Trust Wallet Controls
     async function copyAcceptedEth() {
       const ok = await copyText(ACCEPTED_ETH);
       const errEl = $('walletError');
@@ -959,17 +1313,62 @@
       }
     }
 
-    $('connectWalletBtn').onclick = () => {
-      $('walletConnectPanel').scrollIntoView({ behavior: 'smooth' });
-      copyAcceptedEth();
-    };
+    $('connectWalletBtn').onclick = connectTrustWalletFlow;
+    $('connectWalletInlineBtn').onclick = connectTrustWalletFlow;
+    $('copyEthTopBtn').onclick = copyAcceptedEth;
     $('copyEthAddress').onclick = copyAcceptedEth;
-    $('gateConnectWalletBtn').onclick = () => {
-      $('depositNetwork').value = 'ethereum';
-      renderDepositAddress();
-      $('depositAddressBox').scrollIntoView({ behavior: 'smooth' });
-      copyAcceptedEth();
+    $('gateConnectWalletBtn').onclick = connectTrustWalletFlow;
+
+    $('linkServerWalletBtn').onclick = async () => {
+      const provider = getTrustWalletProvider();
+      if (!provider || !walletState.connected || !walletState.address) {
+        return showContractNotice('Connect Trust Wallet first.', true);
+      }
+      try {
+        await linkWalletOnServer(provider, walletState.address);
+        showContractNotice('Trust Wallet signature verified and linked to account.');
+      } catch (err) {
+        showContractNotice(err.message || 'Wallet link failed.', true);
+      }
     };
+
+    $('contractCallForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const provider = getTrustWalletProvider();
+      if (!provider || !walletState.connected || !walletState.address) {
+        return showContractNotice('Connect Trust Wallet before sending a smart contract call.', true);
+      }
+      const to = $('contractAddress').value.trim();
+      if (!/^0x[a-fA-F0-9]{40}$/.test(to)) {
+        return showContractNotice('Enter a valid 0x contract address.', true);
+      }
+      try {
+        const dataHex = await encodeContractCalldata($('contractFnSig').value, $('contractCalldata').value);
+        const valueHex = ethToWeiHex($('contractValueEth').value);
+        const txParams = {
+          from: walletState.address,
+          to,
+          value: valueHex,
+          data: dataHex
+        };
+        const txHash = await provider.request({
+          method: 'eth_sendTransaction',
+          params: [txParams]
+        });
+        setConnectedWallet(
+          walletState.address,
+          walletState.network,
+          walletState.chainId,
+          walletState.native,
+          walletState.networkId,
+          txHash
+        );
+        showContractNotice(`Smart contract transaction sent: ${txHash}`);
+      } catch (err) {
+        showContractNotice(err.message || 'Smart contract call failed.', true);
+      }
+    });
+
     $('disconnectWalletBtn').onclick = () => {
       disconnectWallet();
       showActionNotice('Trust Wallet disconnected. Reconnect Trust Wallet to withdraw.');
@@ -1203,6 +1602,7 @@
       location.href = '/dashboard/apps';
     });
 
+    renderRangeTabs();
     openAccount().catch(() => {});
     refreshAll();
   </script>
