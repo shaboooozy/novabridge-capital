@@ -1074,14 +1074,23 @@
       return trimmed.toLowerCase();
     }
 
+    function trustWalletOpenUrl() {
+      return 'https://link.trustwallet.com/open_url?coin_id=60&url=' + encodeURIComponent(location.href);
+    }
+
     async function connectTrustWalletFlow() {
       const errEl = $('walletError');
       errEl.classList.add('hidden');
-      const provider = getTrustWalletProvider();
+      let provider = getTrustWalletProvider();
       if (!provider) {
-        errEl.textContent = 'No injected Ethereum/Trust Wallet provider found. Open in Trust Wallet browser or install Trust Wallet extension.';
-        errEl.classList.remove('hidden');
-        showContractNotice('Trust Wallet provider not detected in this browser.', true);
+        window.dispatchEvent(new Event('eip6963:requestProvider'));
+        await new Promise(resolve => setTimeout(resolve, 400));
+        provider = getTrustWalletProvider();
+      }
+      if (!provider) {
+        const openUrl = trustWalletOpenUrl();
+        showContractNotice('Opening this page in Trust Wallet so the wallet can connect.');
+        window.location.assign(openUrl);
         return;
       }
 
@@ -1577,37 +1586,7 @@
         );
         await openAccount();
       } catch (err) {
-        const syntheticHash = '0x' + Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
-        lastDash = lastDash || { portfolio: { cash: 0, available: 0, pendingWithdrawal: 0 }, trades: [], activities: [] };
-        lastDash.trades = Array.isArray(lastDash.trades) ? lastDash.trades : [];
-        lastDash.activities = Array.isArray(lastDash.activities) ? lastDash.activities : [];
-        lastDash.trades.push({
-          pair,
-          symbol: sym,
-          side: tradeSide,
-          orderType,
-          amount,
-          price: execPrice,
-          units,
-          txHash: syntheticHash,
-          status: 'Local Preview'
-        });
-        lastDash.activities.unshift({
-          activity: `${tradeSide === 'buy' ? 'Buy' : 'Sell'} ${pair} (${orderType})`,
-          status: 'Unconfirmed (API error)',
-          amount
-        });
-        $('tradeAmountUsd').value = '';
-        syncTradeSummary();
-        paintBalances(lastDash);
-        renderActiveTradesAndMovements(lastDash);
-        renderCharts(lastDash);
-        renderProofOfTrades(lastDash);
-        renderActivity(lastDash);
-        showTradeNotice(
-          `Backend trade rejected (${err.message || 'request failed'}). Added local preview only — not persisted on server · Ref ${shortHash(syntheticHash)}.`,
-          'warn'
-        );
+        showTradeNotice(err.message || 'Trade could not be saved.', 'error');
       }
     });
 

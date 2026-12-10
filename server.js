@@ -277,6 +277,22 @@ async function initDb() {
       updated_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    CREATE TABLE IF NOT EXISTS client_trades (
+      id BIGSERIAL PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      side TEXT NOT NULL,
+      pair TEXT NOT NULL,
+      symbol TEXT NOT NULL,
+      order_type TEXT NOT NULL,
+      amount_cents BIGINT NOT NULL,
+      price_cents BIGINT NOT NULL,
+      units NUMERIC NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Recorded',
+      tx_hash TEXT NOT NULL,
+      activity_id BIGINT REFERENCES activities(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS client_trades_user_id_idx ON client_trades(user_id, id DESC);
   `);
   for (const [network, info] of Object.entries(defaultDepositAddresses)) {
     await q(
@@ -293,10 +309,17 @@ async function initDb() {
   }
 }
 
-const dbReady = initDb().catch(err => {
-  console.error('Database initialization failed:', err);
-  throw err;
-});
+let dbPromise = null;
+function ensureDb() {
+  if (!dbPromise) {
+    dbPromise = initDb().catch(err => {
+      dbPromise = null;
+      console.error('Database initialization failed:', err);
+      throw err;
+    });
+  }
+  return dbPromise;
+}
 
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
@@ -316,10 +339,11 @@ app.get('/dashboard/apps', (req, res) => res.sendFile(path.join(__dirname, 'publ
 app.get(['/', '/index.html', '/indexx.html', '/indexxX.html'], sendLanding);
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 app.use((req, res, next) => {
-  dbReady.then(() => next()).catch(err => {
-    console.error('Database not ready for request:', err && err.message);
-    if (req.path.startsWith('/api/')) return res.status(503).json({ error: 'Service unavailable' });
-    res.status(503).send('Service unavailable');
+  if (!req.path.startsWith('/api/')) return next();
+  ensureDb().then(() => next()).catch(err => {
+    const detail = String((err && err.message) || 'database unavailable').slice(0, 180);
+    console.error('Database not ready for request:', detail);
+    res.status(503).json({ error: 'Service unavailable', detail });
   });
 });
 app.use((req, res, next) => { res.on('finish', () => { if (req.path.startsWith('/api/')) console.log(`${req.method} ${req.path} ${res.statusCode}`); }); next(); });
@@ -586,6 +610,28 @@ app.get('/api/dashboard', auth, async (req, res) => {
   } catch (err) {
     console.error(err);
   }
+  let recordedTrades = [];
+  try {
+    const trades = await q(
+      `SELECT id, side, pair, symbol, order_type, amount_cents, price_cents, units, status, tx_hash
+       FROM client_trades WHERE user_id=$1 ORDER BY id DESC LIMIT 50`,
+      [req.session.userId]
+    );
+    recordedTrades = trades.rows.map(row => ({
+      id: row.id,
+      side: row.side,
+      pair: row.pair,
+      symbol: row.symbol,
+      orderType: row.order_type,
+      amount: money(row.amount_cents),
+      price: money(row.price_cents),
+      units: Number(row.units),
+      status: row.status,
+      txHash: row.tx_hash
+    }));
+  } catch (err) {
+    console.error(err);
+  }
   res.json({
     portfolio: { cash: money(cashCents), available: money(availableCents), pendingWithdrawal: money(pendingCents) },
     emailVerified: Boolean(u.email_verified_at),
@@ -594,8 +640,8 @@ app.get('/api/dashboard', auth, async (req, res) => {
     accountStatus: u.account_status || 'active',
     activities: a.rows.map(x => ({ ...x, amount: money(x.amount_cents) })),
     products: products.rows.map(x => ({ ...x, minimum: money(x.minimum_cents) })),
-    proofOfTrades,
-    trades: proofOfTrades
+    proofOfTrades: recordedTrades.concat(proofOfTrades),
+    trades: recordedTrades.concat(proofOfTrades)
   });
 });
 
@@ -1084,6 +1130,48 @@ app.post('/api/funding-request', auth, restricted, async (req, res) => {
   } finally { client.release(); }
   await audit(req, 'funding.requested', { amount: n, network, depositAddress: deposit.address });
   res.status(201).json({ ok: true, status: 'Pending', network, depositAddress: deposit.address });
+});
+
+app.post('/api/trades', auth, restricted, async (req, res) => {
+  const side = req.body.side === 'sell' ? 'sell' : 'buy';
+  const pair = String(req.body.pair || '').trim().slice(0, 40);
+  const symbol = String(req.body.symbol || '').trim().slice(0, 16);
+  const orderType = req.body.orderType === 'limit' ? 'limit' : 'market';
+  const amount = Number(req.body.amount);
+  const price = Number(req.body.price);
+  const units = Number(req.body.units);
+  if (!pair || !symbol) return res.status(400).json({ error: 'Choose a market.' });
+  if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Enter a valid order size in USD.' });
+  if (!Number.isFinite(price) || price <= 0) return res.status(400).json({ error: 'Enter a valid price.' });
+  if (!Number.isFinite(units) || units < 0) return res.status(400).json({ error: 'Enter a valid size.' });
+  const txHash = '0x' + crypto.randomBytes(16).toString('hex');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const activity = await client.query(
+      'INSERT INTO activities(user_id,activity,type,amount_cents,status) VALUES($1,$2,$3,$4,$5) RETURNING id',
+      [req.session.userId, `${side === 'buy' ? 'Buy' : 'Sell'} ${pair} (${orderType})`, 'Trade', cents(amount), 'Recorded']
+    );
+    const row = await client.query(
+      `INSERT INTO client_trades(user_id,side,pair,symbol,order_type,amount_cents,price_cents,units,status,tx_hash,activity_id)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,'Recorded',$9,$10)
+       RETURNING id`,
+      [req.session.userId, side, pair, symbol, orderType, cents(amount), cents(price), units, txHash, activity.rows[0].id]
+    );
+    await client.query('COMMIT');
+    await audit(req, 'trade.recorded', { tradeId: row.rows[0].id, side, pair, amount, price });
+    res.status(201).json({
+      ok: true,
+      message: `${side.toUpperCase()} ${units.toFixed(6)} ${symbol} recorded at ${price}.`,
+      trade: { id: row.rows[0].id, side, pair, symbol, orderType, amount, price, units, status: 'Recorded', txHash }
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error(err);
+    res.status(500).json({ error: 'Trade could not be recorded.' });
+  } finally {
+    client.release();
+  }
 });
 
 app.post('/api/webhooks/funding', async (req, res) => {
@@ -1739,7 +1827,7 @@ const txEngine = createTransactionEngine({
   usdPrices
 });
 
-dbReady.then(() => txEngine.ensureSchedulerTables()).catch(() => {});
+ensureDb().then(() => txEngine.ensureSchedulerTables()).catch(() => {});
 
 // External cron / scheduler trigger endpoint
 app.post('/api/jobs/tick', async (req, res) => {
@@ -1865,7 +1953,7 @@ app.get('*', (req, res) => {
 module.exports = app;
 
 if (!onVercel) {
-  dbReady.then(() => {
+  ensureDb().then(() => {
     txEngine.startBackgroundLoop(30000);
     app.listen(PORT, () => console.log(`NovaBridge listening on ${PORT}`));
   }).catch(err => {
