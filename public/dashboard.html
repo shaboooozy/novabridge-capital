@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Your Trade Terminal</title>
+  <title>Trade Terminal — Virtual Desk</title>
   <style>
     :root {
       --bg: #070b12;
@@ -46,7 +46,7 @@
       padding-bottom: 14px;
       border-bottom: 1px solid var(--stroke);
     }
-    .brand-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; }
     .brand {
       font-weight: 800;
       letter-spacing: 0.18em;
@@ -171,7 +171,7 @@
     h2 { font-size: 1.02rem; }
     h3 { font-size: 0.9rem; color: var(--muted); }
     .muted { color: var(--muted); line-height: 1.45; font-size: 0.86rem; }
-    form { display: grid; gap: 11px; }
+    form, .stack { display: grid; gap: 11px; }
     label {
       font-size: 0.7rem;
       text-transform: uppercase;
@@ -192,7 +192,7 @@
       min-height: 40px;
       font-family: inherit;
     }
-    textarea { min-height: 64px; resize: vertical; }
+    textarea { min-height: 76px; resize: vertical; }
     input:focus, select:focus, textarea:focus {
       outline: 2px solid rgba(59, 130, 246, 0.28);
       border-color: var(--brand);
@@ -275,6 +275,7 @@
     .dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
     .dot.connected { background: var(--up); box-shadow: 0 0 8px var(--up); }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid-desk { display: grid; grid-template-columns: 1.65fr 1fr; gap: 14px; }
     .chart-box {
       border: 1px solid var(--stroke);
       background: var(--panel-2);
@@ -332,6 +333,24 @@
       gap: 10px;
       flex-wrap: wrap;
     }
+    .tape-list {
+      max-height: 220px;
+      overflow-y: auto;
+      display: grid;
+      gap: 5px;
+      margin-top: 8px;
+    }
+    .tape-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      border: 1px solid rgba(30, 45, 71, 0.65);
+      font-size: 0.78rem;
+      font-variant-numeric: tabular-nums;
+    }
     table { width: 100%; border-collapse: collapse; margin-top: 6px; }
     th, td {
       text-align: left;
@@ -350,6 +369,7 @@
     @media (max-width: 900px) {
       .ticker-bar { grid-template-columns: repeat(2, 1fr); }
       .stats-4 { grid-template-columns: repeat(2, 1fr); }
+      .grid-desk { grid-template-columns: 1fr; }
     }
     @media (max-width: 720px) {
       .stats, .stats-4, .grid-2, .ticker-bar { grid-template-columns: 1fr; }
@@ -364,29 +384,28 @@
       <div class="brand-wrap">
         <div class="brand">TERMINAL</div>
         <span class="live-pill"><span class="live-dot"></span><span id="feedStatus">Live Market Feed</span></span>
-        <span class="badge-proof hidden" id="adminBadge">ADMIN</span>
       </div>
       <div class="actions">
         <a class="btn" href="/">Back</a>
+        <a class="btn hidden" id="adminLink" href="/admin.html">Admin</a>
         <button class="btn hidden" id="logoutBtn" type="button">Log out</button>
       </div>
     </header>
 
     <!-- Live CoinGecko / Kraken Ticker Tape -->
-    <div class="ticker-bar" id="tickerBar" aria-label="Live trading quotes"></div>
+    <div class="ticker-bar" id="tickerBar" aria-label="Live market quotes"></div>
 
     <section class="panel" id="gate">
-      <h1 id="gateTitle">Sign in</h1>
-      <p class="muted" id="gateSubtitle">Sign in to access your trading terminal.</p>
+      <h1>Sign in</h1>
+      <p class="muted">Sign in to access your trading terminal and settlement status.</p>
       <div class="tabs">
         <button class="tab active" id="tabLogin" type="button">Sign in</button>
-        <button class="tab" id="tabAdminLogin" type="button">Admin</button>
-        <button class="tab" id="tabRegister" type="button">Create Terminal</button>
+        <button class="tab" id="tabRegister" type="button">Create account</button>
       </div>
       <form id="loginForm">
         <div><label for="loginEmail">Email</label><input id="loginEmail" type="email" autocomplete="email" required></div>
         <div><label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" minlength="8" required></div>
-        <button class="btn primary" id="loginSubmitBtn" type="submit">Sign in</button>
+        <button class="btn primary" type="submit">Sign in</button>
       </form>
       <form id="registerForm" class="hidden">
         <div><label for="regName">Name</label><input id="regName" autocomplete="name" required></div>
@@ -403,7 +422,7 @@
         <div class="panel-header">
           <div>
             <h1 id="hello">Portfolio</h1>
-            <p class="muted" id="contractStatus">Terminal session: awaiting Trust Wallet connection</p>
+            <p class="muted" id="contractStatus">Contract session: awaiting Trust Wallet connection</p>
           </div>
           <div class="actions">
             <span class="wallet-pill" id="walletBadge">
@@ -411,6 +430,7 @@
               <span id="walletStatusText">Trust Wallet disconnected</span>
             </span>
             <button class="btn primary" id="connectWalletBtn" type="button">Connect Trust Wallet</button>
+            <button class="btn" id="copyEthTopBtn" type="button">Copy ETH address</button>
             <button class="btn hidden" id="disconnectWalletBtn" type="button">Disconnect</button>
           </div>
         </div>
@@ -423,36 +443,32 @@
         <p class="notice hidden" id="contractNotice" aria-live="polite"></p>
       </div>
 
-      <!-- Active Buy & Sell Trades and Market Movements -->
-      <div class="panel" id="activeTradesPanel">
-        <div class="panel-header">
-          <div>
-            <h2>Active Buy &amp; Sell Trades &amp; Market Movements</h2>
-            <p class="muted" id="movementSummary">Tracking live order flow and 24h market movement across pairs.</p>
+      <!-- Market Depth & Virtual Execution Tape -->
+      <div class="grid-desk">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 id="marketChartTitle">Market Price &amp; Volume</h2>
+              <p class="muted" id="marketSourceMeta">Source: loading...</p>
+            </div>
+            <div class="tabs" id="rangeTabs"></div>
           </div>
-          <div class="tabs" id="tradeFilterTabs">
-            <button class="tab active" data-filter="all" type="button">All</button>
-            <button class="tab" data-filter="buy" type="button">Buy</button>
-            <button class="tab" data-filter="sell" type="button">Sell</button>
-          </div>
+          <svg class="chart" id="marketPriceChart" viewBox="0 0 600 190" role="img" aria-label="Asset price chart"></svg>
         </div>
 
-        <div class="stats-4">
-          <div class="stat"><span class="muted">Selected Pair Move (24h)</span><b id="moveChange24h">—</b></div>
-          <div class="stat"><span class="muted">24h High / Low</span><b id="moveHighLow">—</b></div>
-          <div class="stat"><span class="muted">Active Buy Volume</span><b id="activeBuyVol">$0.00</b></div>
-          <div class="stat"><span class="muted">Active Sell Volume</span><b id="activeSellVol">$0.00</b></div>
+        <div class="panel">
+          <h2>Virtual Execution Tape</h2>
+          <p class="muted">Live simulated order fills anchored to current market ticks.</p>
+          <div class="tape-list" id="virtualTape"></div>
         </div>
-
-        <div id="activeTradesList" style="margin-top:12px"></div>
       </div>
 
-      <!-- Live Trading Buy / Sell Session -->
+      <!-- Live Buy / Sell Trading Session -->
       <div class="panel" id="liveTradePanel">
         <div class="panel-header">
           <div>
             <h2>Live Trading Session (Buy / Sell)</h2>
-            <p class="muted">Execute live market or limit orders against the active quote feed.</p>
+            <p class="muted">Execute live market or limit buy/sell orders against active market quotes.</p>
           </div>
           <div class="tabs">
             <button class="tab buy-tab active" id="tabBuy" type="button">Buy</button>
@@ -471,7 +487,7 @@
           </div>
           <div>
             <span class="muted">Est. Units:</span>
-            <strong class="mono" id="tradeEstUnits">0.000000</strong>
+            <strong class="mono" id="tradeEstUnits">0.000000 BTC</strong>
           </div>
         </div>
 
@@ -510,83 +526,67 @@
         <p class="notice hidden" id="tradeNotice" aria-live="polite"></p>
       </div>
 
-      <!-- Live Market Chart -->
-      <div class="panel">
+      <!-- Active Buy & Sell Trades and Market Movements -->
+      <div class="panel" id="activeTradesPanel">
         <div class="panel-header">
           <div>
-            <h2 id="marketChartTitle">Trading Price &amp; Volume</h2>
-            <p class="muted" id="marketSourceMeta">Source: loading...</p>
+            <h2>Active Buy &amp; Sell Trades &amp; Market Movements</h2>
+            <p class="muted" id="movementSummary">Tracking live market movement and active buy/sell orders.</p>
           </div>
-          <div class="tabs" id="rangeTabs"></div>
+          <div class="tabs" id="tradeFilterTabs">
+            <button class="tab active" data-filter="all" type="button">All</button>
+            <button class="tab" data-filter="buy" type="button">Buy</button>
+            <button class="tab" data-filter="sell" type="button">Sell</button>
+          </div>
         </div>
-        <svg class="chart" id="marketPriceChart" viewBox="0 0 600 190" role="img" aria-label="Asset price chart"></svg>
+
+        <div class="stats-4">
+          <div class="stat"><span class="muted">24h Move</span><b id="moveChange24h">—</b></div>
+          <div class="stat"><span class="muted">24h High / Low</span><b id="moveHighLow">—</b></div>
+          <div class="stat"><span class="muted">Active Buy Volume</span><b id="activeBuyVol">$0.00</b></div>
+          <div class="stat"><span class="muted">Active Sell Volume</span><b id="activeSellVol">$0.00</b></div>
+        </div>
+
+        <div id="activeTradesList" style="margin-top:12px"></div>
       </div>
 
-      <!-- Mobile Trust Wallet & Smart Contract Call Panel -->
+      <!-- Trust Wallet Connection & Smart Contract Call Panel -->
       <div class="grid-2">
         <div class="panel" id="walletConnectPanel">
           <h2>Trust Wallet &amp; Deposit Route</h2>
-          <p class="muted">Tap Connect Trust Wallet to link via Trust Wallet Browser or WalletConnect (Project ID <span class="mono">5e5d035c8e562e85049e93b2a9ca2d23</span>). Or copy the Ethereum deposit address below.</p>
+          <p class="muted">Connect Trust Wallet directly for on-chain signing/contract calls, or copy the Ethereum deposit address below.</p>
           <p class="mono" id="ethDepositAddress">0x0207ac5E02613c726610a0f88f14619ddbe164f1</p>
           <div class="btn-row">
-            <button class="btn" id="linkServerWalletBtn" type="button" disabled>Sign &amp; Link Account</button>
+            <button class="btn primary" id="connectWalletInlineBtn" type="button">Connect Trust Wallet</button>
+            <button class="btn" id="linkServerWalletBtn" type="button" disabled>Sign &amp; Link to Account</button>
             <button class="btn" id="copyEthAddress" type="button">Copy address</button>
           </div>
           <p class="notice error hidden" id="walletError"></p>
         </div>
 
         <div class="panel" id="contractCallPanel">
-          <h2>Smart Contract Call (Mobile)</h2>
-          <p class="muted">Enter the contract address and values below to send a transaction directly via Trust Wallet.</p>
+          <h2>Smart Contract Call (eth_sendTransaction)</h2>
+          <p class="muted">Send a contract transaction from connected Trust Wallet.</p>
           <form id="contractCallForm">
             <div>
-              <label for="contractAddress">Contract Address (0x...)</label>
-              <input id="contractAddress" class="mono" placeholder="0x1234..." required>
+              <label for="contractAddress">Contract Address (To)</label>
+              <input id="contractAddress" class="mono" placeholder="0x..." required>
             </div>
             <div class="grid-2">
               <div>
-                <label for="contractPreset">Action</label>
-                <select id="contractPreset">
-                  <option value="eth_send">Send ETH only</option>
-                  <option value="deposit_amount">Deposit / Stake an amount</option>
-                  <option value="transfer_to">Send tokens/amount to an address</option>
-                  <option value="custom_fn">Custom function name + values</option>
-                </select>
-              </div>
-              <div>
-                <label for="contractValueEth">ETH to send with call</label>
+                <label for="contractValueEth">ETH Value</label>
                 <input id="contractValueEth" type="number" step="any" min="0" value="0">
               </div>
-            </div>
-
-            <div id="presetAmountBox" class="hidden">
-              <label for="contractAmountInput">Amount (whole number, e.g. 100)</label>
-              <input id="contractAmountInput" type="number" step="1" min="0" placeholder="100">
-            </div>
-
-            <div id="presetRecipientBox" class="hidden">
-              <label for="contractRecipientInput">Recipient Wallet Address (0x...)</label>
-              <input id="contractRecipientInput" class="mono" placeholder="0x...">
-            </div>
-
-            <div id="customFnBox" class="hidden">
-              <div class="grid-2">
-                <div>
-                  <label for="contractFnName">Function Name (e.g. claim or deposit)</label>
-                  <input id="contractFnName" placeholder="claim">
-                </div>
-                <div>
-                  <label for="contractFnArgs">Values (comma-separated, optional)</label>
-                  <input id="contractFnArgs" placeholder="100">
-                </div>
-              </div>
-              <div style="margin-top:8px">
-                <label for="contractRawHex">Or paste hex data (0x...) directly</label>
-                <textarea id="contractRawHex" class="mono" placeholder="Leave blank if using function name above, or paste 0x..."></textarea>
+              <div>
+                <label for="contractFnSig">Function Selector / Signature (Optional)</label>
+                <input id="contractFnSig" class="mono" placeholder="deposit(uint256) or 0xa9059cbb">
               </div>
             </div>
-
-            <button class="btn primary" id="sendContractTxBtn" type="submit" disabled>Send via Trust Wallet</button>
+            <div>
+              <label for="contractCalldata">Calldata Hex (0x...) or ABI Params</label>
+              <textarea id="contractCalldata" class="mono" placeholder="0x... (raw hex calldata, or JSON/comma args if function signature is provided)"></textarea>
+            </div>
+            <button class="btn primary" id="sendContractTxBtn" type="submit" disabled>Send Smart Contract Call</button>
           </form>
         </div>
       </div>
@@ -644,10 +644,9 @@
 
         <form id="withdrawForm" class="hidden">
           <div id="withdrawWalletGate" class="notice warn">
-            <span id="withdrawGateMessage">Connect Trust Wallet before submitting a withdrawal request.</span>
-            <div style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap;">
+            Connect Trust Wallet before submitting a withdrawal request.
+            <div style="margin-top: 10px;">
               <button class="btn warn" id="gateConnectWalletBtn" type="button">Connect Trust Wallet</button>
-              <button class="btn warn hidden" id="switchEthNetworkBtn" type="button">Switch to Ethereum Mainnet</button>
             </div>
           </div>
 
@@ -678,7 +677,6 @@
         <div id="tradeProofs"></div>
       </div>
 
-      <!-- Automatic Recurring Transactions -->
       <div class="panel">
         <h2>Automatic Recurring Transactions</h2>
         <p class="muted">Schedule recurring allocations or withdrawals that run automatically on the backend scheduler.</p>
@@ -726,13 +724,12 @@
   </div>
 
   <script>
-    const WC_PROJECT_ID = '5e5d035c8e562e85049e93b2a9ca2d23';
     const DEPOSITS = {
-      BTC: { id: 'bitcoin', network: 'Bitcoin Mainnet', address: 'bc1qymu6sdct5zehsg9tghnswn3pqt88kkcddss2gz' },
-      ETH: { id: 'ethereum', network: 'Ethereum Mainnet', address: '0x0207ac5E02613c726610a0f88f14619ddbe164f1' },
-      SOL: { id: 'solana', network: 'Solana Mainnet', address: '2CQ4hAJAdGMck42XAunaxjUdWeeFHHjvNVpSq9BBBvrU' },
-      XRP: { id: 'ripple', network: 'XRP Ledger', address: 'rLx5MED8Fh3VQenyEdQDt4fEy7YGemrQV9' },
-      ZEC: { id: 'zcash', network: 'Zcash Mainnet', address: 't1MLXZDifNbQtVCrB4KzcbiXzitUqEKA2vu' }
+      BTC: { id: 'bitcoin', network: 'Bitcoin Mainnet', address: 'bc1qymu6sdct5zehsg9tghnswn3pqt88kkcddss2gz', warning: 'Bitcoin Mainnet only. Do not send wrapped Bitcoin or other tokens.' },
+      ETH: { id: 'ethereum', network: 'Ethereum Mainnet', address: '0x0207ac5E02613c726610a0f88f14619ddbe164f1', warning: 'Ethereum Mainnet only. This route is for ETH, not automatically for ERC-20 tokens.' },
+      SOL: { id: 'solana', network: 'Solana Mainnet', address: '2CQ4hAJAdGMck42XAunaxjUdWeeFHHjvNVpSq9BBBvrU', warning: 'Solana Mainnet only. Confirm the asset before sending.' },
+      XRP: { id: 'ripple', network: 'XRP Ledger', address: 'rLx5MED8Fh3VQenyEdQDt4fEy7YGemrQV9', warning: 'XRP Ledger only. No destination tag is on file. If the address requires one, the transfer can be lost.' },
+      ZEC: { id: 'zcash', network: 'Zcash Mainnet', address: 't1MLXZDifNbQtVCrB4KzcbiXzitUqEKA2vu', warning: 'Zcash transparent address. Do not send shielded transactions here.' }
     };
     const RANGES = [['1', '1D'], ['7', '7D'], ['30', '30D'], ['90', '90D']];
     const CHAINS = { '1': 'Ethereum', '56': 'BNB Chain', '137': 'Polygon', '8453': 'Base', '42161': 'Arbitrum', '10': 'Optimism' };
@@ -741,15 +738,13 @@
 
     let lastDash = null;
     let balanceHidden = false;
-    let isAdminSession = false;
-    let authMode = 'user';
     let quotes = [];
     let chart = null;
     let selected = 'bitcoin';
     let days = '7';
     let tradeSide = 'buy';
     let activeTradeFilter = 'all';
-    let boundProvider = null;
+    let tapeTimer = null;
 
     let walletState = {
       connected: false,
@@ -848,10 +843,6 @@
         return true;
       }
       return false;
-    }
-
-    function isMobileBrowser() {
-      return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
     }
 
     function syncTradeSummary() {
@@ -963,82 +954,6 @@
         '</tbody></table>';
     }
 
-    // Pure Keccak-256 implementation for accurate Ethereum EVM ABI 4-byte selectors
-    const keccak256Hex = (() => {
-      const RC = [
-        0x0000000000000001n, 0x0000000000008082n, 0x800000000000808an, 0x8000000080008000n,
-        0x000000000000808bn, 0x0000000080000001n, 0x8000000080008081n, 0x0000000000008009n,
-        0x000000000000008an, 0x0000000000000088n, 0x0000000080008009n, 0x000000008000000an,
-        0x000000008000808bn, 0x800000000000008bn, 0x8000000000008089n, 0x0000000000008003n,
-        0x8000000000008002n, 0x8000000000000080n, 0x000000000000800an, 0x800000008000000an,
-        0x8000000080008081n, 0x0000000080008080n, 0x0000000080000001n, 0x8000000080008008n
-      ];
-      const ROT = [
-        [0, 36, 3, 41, 18],
-        [1, 44, 10, 45, 2],
-        [62, 6, 43, 15, 61],
-        [28, 55, 25, 21, 56],
-        [27, 20, 39, 8, 14]
-      ];
-      const M64 = 0xffffffffffffffffn;
-      const rotl = (x, n) => n === 0 ? x : ((x << BigInt(n)) | (x >> BigInt(64 - n))) & M64;
-
-      function keccakF(st) {
-        for (let r = 0; r < 24; r++) {
-          const C = new Array(5);
-          for (let x = 0; x < 5; x++) C[x] = st[x] ^ st[x + 5] ^ st[x + 10] ^ st[x + 15] ^ st[x + 20];
-          const D = new Array(5);
-          for (let x = 0; x < 5; x++) D[x] = C[(x + 4) % 5] ^ rotl(C[(x + 1) % 5], 1);
-          for (let x = 0; x < 5; x++) {
-            for (let y = 0; y < 5; y++) st[x + 5 * y] ^= D[x];
-          }
-          const B = new Array(25);
-          for (let x = 0; x < 5; x++) {
-            for (let y = 0; y < 5; y++) {
-              B[y + 5 * ((2 * x + 3 * y) % 5)] = rotl(st[x + 5 * y], ROT[x][y]);
-            }
-          }
-          for (let x = 0; x < 5; x++) {
-            for (let y = 0; y < 5; y++) {
-              st[x + 5 * y] = B[x + 5 * y] ^ ((~B[((x + 1) % 5) + 5 * y]) & B[((x + 2) % 5) + 5 * y]);
-            }
-          }
-          st[0] ^= RC[r];
-        }
-      }
-
-      return function(text) {
-        const msg = new TextEncoder().encode(text);
-        const rate = 136; // 1088 bits for Keccak-256
-        const padLen = rate - (msg.length % rate);
-        const padded = new Uint8Array(msg.length + padLen);
-        padded.set(msg);
-        padded[msg.length] = 0x01;
-        padded[padded.length - 1] |= 0x80;
-
-        const st = new Array(25).fill(0n);
-        for (let off = 0; off < padded.length; off += rate) {
-          for (let i = 0; i < rate / 8; i++) {
-            let lane = 0n;
-            for (let b = 0; b < 8; b++) {
-              lane |= BigInt(padded[off + i * 8 + b]) << BigInt(8 * b);
-            }
-            st[i] ^= lane;
-          }
-          keccakF(st);
-        }
-
-        let hex = '';
-        for (let i = 0; i < 4; i++) {
-          let lane = st[i];
-          for (let b = 0; b < 8; b++) {
-            hex += Number((lane >> BigInt(8 * b)) & 0xffn).toString(16).padStart(2, '0');
-          }
-        }
-        return hex;
-      };
-    })();
-
     const announcedProviders = [];
     window.addEventListener('eip6963:announceProvider', (event) => {
       if (event.detail && event.detail.provider) announcedProviders.push(event.detail);
@@ -1054,48 +969,21 @@
     }
 
     function getTrustWalletProvider() {
-      if (window.trustwallet && window.trustwallet.ethereum && typeof window.trustwallet.ethereum.request === 'function') {
-        return window.trustwallet.ethereum;
-      }
-      if (window.trustwallet && typeof window.trustwallet.request === 'function') {
-        return window.trustwallet;
-      }
       const announced = announcedProviders.find(item => isTrustProvider(item.provider, item.info));
       if (announced) return announced.provider;
-
+      const trustRoot = window.trustwallet;
+      if (trustRoot) {
+        if (trustRoot.ethereum && typeof trustRoot.ethereum.request === 'function') return trustRoot.ethereum;
+        if (typeof trustRoot.request === 'function') return trustRoot;
+      }
       const list = [];
       if (window.ethereum) list.push(window.ethereum);
       if (window.ethereum && Array.isArray(window.ethereum.providers)) list.push(...window.ethereum.providers);
       const flagged = list.find(provider => isTrustProvider(provider));
       if (flagged) return flagged;
-
+      const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (mobile && window.ethereum && typeof window.ethereum.request === 'function') return window.ethereum;
       return window.ethereum && typeof window.ethereum.request === 'function' ? window.ethereum : null;
-    }
-
-    function attachProviderEvents(provider) {
-      if (!provider || typeof provider.on !== 'function' || boundProvider === provider) return;
-      boundProvider = provider;
-
-      provider.on('accountsChanged', async (accounts) => {
-        const address = Array.isArray(accounts) && accounts[0] ? accounts[0] : '';
-        if (!address) {
-          disconnectWallet();
-          showContractNotice('Wallet disconnected in Trust Wallet.', true);
-          return;
-        }
-        const native = await readNativeBalance(provider, address);
-        setConnectedWallet(address, walletState.network, walletState.chainId, native, walletState.networkId, '');
-        showContractNotice(`Switched wallet account to ${shortAddr(address)}.`);
-      });
-
-      provider.on('chainChanged', async (chainHex) => {
-        if (!walletState.connected || !walletState.address) return;
-        const chainId = chainHex ? String(parseInt(chainHex, 16)) : '1';
-        const native = await readNativeBalance(provider, walletState.address);
-        const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId || '1'})`;
-        setConnectedWallet(walletState.address, label, chainId, native, '', '');
-        showContractNotice(`Switched network to ${CHAINS[chainId] || 'Chain ' + chainId}.`);
-      });
     }
 
     function utf8ToHex(text) {
@@ -1144,92 +1032,70 @@
       return '0x' + wei.toString(16);
     }
 
-    function pad32Hex(hexWithout0x) {
-      return String(hexWithout0x).replace(/^0x/i, '').padStart(64, '0');
+    function padWord(hexNoPrefix) {
+      return hexNoPrefix.padStart(64, '0');
     }
 
-    function encodeUintSlot(value) {
-      const num = BigInt(String(value).trim() || '0');
-      if (num < 0n) throw new Error('Amount cannot be negative.');
-      return pad32Hex(num.toString(16));
-    }
-
-    function encodeAddressSlot(addr) {
-      const clean = String(addr || '').trim().toLowerCase().replace(/^0x/, '');
-      if (!/^[0-9a-f]{40}$/.test(clean)) {
-        throw new Error('Enter a valid 0x wallet address.');
-      }
-      return pad32Hex(clean);
-    }
-
-    function selectorFromSignature(signatureText) {
-      return '0x' + keccak256Hex(signatureText).slice(0, 8);
-    }
-
-    async function buildSimpleCalldata() {
-      const preset = $('contractPreset').value;
-
-      if (preset === 'eth_send') {
-        return '0x';
-      }
-      if (preset === 'deposit_amount') {
-        const amt = $('contractAmountInput').value;
-        if (amt === '' || Number(amt) <= 0) throw new Error('Enter a deposit/stake amount.');
-        return '0xb6b55f25' + encodeUintSlot(amt);
-      }
-      if (preset === 'transfer_to') {
-        const toAddr = encodeAddressSlot($('contractRecipientInput').value);
-        const amt = $('contractAmountInput').value;
-        if (amt === '' || Number(amt) <= 0) throw new Error('Enter an amount to send.');
-        return '0xa9059cbb' + toAddr + encodeUintSlot(amt);
+    async function encodeContractCalldata(fnSig, rawInput) {
+      const trimmed = (rawInput || '').trim();
+      if (!fnSig && !trimmed) return '0x';
+      if (!fnSig && /^0x[0-9a-fA-F]*$/.test(trimmed)) {
+        return trimmed.length % 2 === 0 ? trimmed : '0x0' + trimmed.slice(2);
       }
 
-      const rawHex = ($('contractRawHex').value || '').trim();
-      if (rawHex && !($('contractFnName').value || '').trim()) {
-        if (!/^0x[0-9a-fA-F]*$/.test(rawHex)) throw new Error('Hex data must start with 0x.');
-        return rawHex;
+      const sigMatch = (fnSig || '').trim().match(/^([a-zA-Z0-9_]+)\(([^)]*)\)$/);
+      let selector = '';
+      let types = [];
+      if (sigMatch) {
+        types = sigMatch[2].split(',').map(s => s.trim()).filter(Boolean);
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sigMatch[1] + '(' + types.join(',') + ')'));
+        const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+        selector = '0x' + hex.slice(0, 8);
+      } else if (/^0x[0-9a-fA-F]{8}$/.test((fnSig || '').trim())) {
+        selector = fnSig.trim().toLowerCase();
       }
 
-      const fnName = ($('contractFnName').value || '').trim();
-      if (!fnName) return '0x';
+      if (!trimmed) return selector || '0x';
+      if (/^0x[0-9a-fA-F]+$/.test(trimmed)) {
+        return selector ? selector + trimmed.slice(2) : trimmed;
+      }
 
-      const argsText = ($('contractFnArgs').value || '').trim();
-      const args = argsText ? argsText.split(',').map(s => s.trim()).filter(Boolean) : [];
-      const types = args.map(a => (/^0x[0-9a-fA-F]{40}$/.test(a) ? 'address' : 'uint256'));
-      const sel = selectorFromSignature(`${fnName}(${types.join(',')})`);
-      const encodedArgs = args.map(a =>
-        /^0x[0-9a-fA-F]{40}$/.test(a) ? encodeAddressSlot(a) : encodeUintSlot(a)
-      ).join('');
-      return sel + encodedArgs;
-    }
+      let args;
+      try {
+        args = trimmed.startsWith('[') ? JSON.parse(trimmed) : trimmed.split(',').map(v => v.trim());
+      } catch (_) {
+        args = trimmed.split(',').map(v => v.trim());
+      }
 
-    function syncPresetFields() {
-      const preset = $('contractPreset').value;
-      $('presetAmountBox').classList.toggle('hidden', preset !== 'deposit_amount' && preset !== 'transfer_to');
-      $('presetRecipientBox').classList.toggle('hidden', preset !== 'transfer_to');
-      $('customFnBox').classList.toggle('hidden', preset !== 'custom_fn');
+      const encodedArgs = args.map((arg, idx) => {
+        const t = types[idx] || '';
+        if (typeof arg === 'string' && /^0x[0-9a-fA-F]{40}$/.test(arg)) {
+          return padWord(arg.slice(2).toLowerCase());
+        }
+        if (t.startsWith('uint') || t.startsWith('int') || /^[0-9]+$/.test(String(arg))) {
+          return padWord(BigInt(arg).toString(16));
+        }
+        if (t === 'bool' || arg === true || arg === false) {
+          return padWord(arg ? '1' : '0');
+        }
+        return padWord(utf8ToHex(String(arg)).slice(2).slice(0, 64));
+      }).join('');
+
+      return (selector || '0x') + encodedArgs;
     }
 
     async function connectTrustWalletFlow() {
       const errEl = $('walletError');
       errEl.classList.add('hidden');
       const provider = getTrustWalletProvider();
-
       if (!provider) {
-        await copyText(window.location.href).catch(() => false);
-        if (isMobileBrowser()) {
-          const encodedUrl = encodeURIComponent(window.location.href);
-          window.location.href = `https://link.trustwallet.com/open_url?coin_id=60&url=${encodedUrl}`;
-        }
-        const msg = `WalletConnect Project ID ${WC_PROJECT_ID}: No injected wallet in this browser. Page URL copied—open Trust Wallet's Browser tab and paste to connect.`;
-        errEl.textContent = msg;
+        errEl.textContent = 'No injected Ethereum/Trust Wallet provider found. Open in Trust Wallet browser or install Trust Wallet extension.';
         errEl.classList.remove('hidden');
-        showContractNotice(msg, true);
+        showContractNotice('Trust Wallet provider not detected in this browser.', true);
         return;
       }
 
       try {
-        attachProviderEvents(provider);
         const accounts = await provider.request({ method: 'eth_requestAccounts' });
         const address = Array.isArray(accounts) && accounts[0] ? accounts[0] : '';
         if (!address) throw new Error('No wallet account returned.');
@@ -1237,26 +1103,13 @@
         const chainId = chainHex ? String(parseInt(chainHex, 16)) : '1';
         const native = await readNativeBalance(provider, address);
         const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId || '1'})`;
-        setConnectedWallet(address, label, chainId, native, '', walletState.contractTxHash);
-        showContractNotice(`Connected Trust Wallet ${shortAddr(address)} on ${CHAINS[chainId] || 'Chain ' + chainId}.`);
+        setConnectedWallet(address, label, chainId, native, 'ethereum', walletState.contractTxHash);
+        showContractNotice(`Connected Trust Wallet ${shortAddr(address)} on ${CHAINS[chainId] || 'Ethereum'}.`);
       } catch (err) {
         const msg = err && err.message ? err.message : 'Failed to connect Trust Wallet.';
         errEl.textContent = msg;
         errEl.classList.remove('hidden');
         showContractNotice(msg, true);
-      }
-    }
-
-    async function switchToEthereumMainnet() {
-      const provider = getTrustWalletProvider();
-      if (!provider) return showActionNotice('Trust Wallet provider not found.', true);
-      try {
-        await provider.request({
-          method: 'wallet_switchEthereumChain',
-          params: [{ chainId: '0x1' }]
-        });
-      } catch (err) {
-        showActionNotice(err && err.message ? err.message : 'Could not switch network to Ethereum Mainnet.', true);
       }
     }
 
@@ -1276,9 +1129,6 @@
       const sendContractBtn = $('sendContractTxBtn');
       const disconnectBtn = $('disconnectWalletBtn');
       const withdrawGate = $('withdrawWalletGate');
-      const withdrawGateMsg = $('withdrawGateMessage');
-      const gateConnectBtn = $('gateConnectWalletBtn');
-      const switchEthBtn = $('switchEthNetworkBtn');
       const withdrawAddr = $('withdrawWalletDisplay');
       const withdrawNet = $('withdrawNetwork');
       const withdrawSubmit = $('withdrawSubmitBtn');
@@ -1295,20 +1145,13 @@
           ? ` · ${walletState.native.toFixed(4)} ${walletState.chainId === '1' ? 'ETH' : 'native'}`
           : '';
         contractStatus.textContent = walletState.contractTxHash
-          ? `${walletState.network || 'Wallet'} · Tx: ${shortHash(walletState.contractTxHash)}${balSuffix}`
+          ? `${walletState.network || 'Wallet'} · Contract Tx: ${shortHash(walletState.contractTxHash)}${balSuffix}`
           : `${walletState.network || 'Wallet'} · Trust Wallet connected${balSuffix}`;
 
-        const isEthMainnet = walletState.networkId === 'ethereum' && String(walletState.chainId) === '1';
-        const canWithdraw = isEthMainnet && /^0x[a-fA-F0-9]{40}$/.test(walletState.address || '');
-
+        const canWithdraw = walletState.networkId === 'ethereum' && /^0x[a-fA-F0-9]{40}$/.test(walletState.address || '');
         withdrawGate.classList.toggle('hidden', canWithdraw);
-        if (!canWithdraw) {
-          withdrawGateMsg.textContent = 'Withdrawals require Ethereum Mainnet. Switch your Trust Wallet network to Ethereum.';
-          gateConnectBtn.classList.add('hidden');
-          switchEthBtn.classList.remove('hidden');
-        }
         withdrawAddr.value = walletState.address;
-        withdrawNet.value = canWithdraw ? 'Ethereum' : (walletState.network || 'Unsupported network');
+        withdrawNet.value = walletState.networkId === 'ethereum' ? 'Ethereum' : (walletState.network || 'Unsupported network');
         withdrawSubmit.disabled = !canWithdraw;
       } else {
         dot.classList.remove('connected');
@@ -1317,12 +1160,9 @@
         linkBtn.disabled = true;
         sendContractBtn.disabled = true;
         disconnectBtn.classList.add('hidden');
-        contractStatus.textContent = 'Terminal session: awaiting Trust Wallet connection';
+        contractStatus.textContent = 'Contract session: awaiting Trust Wallet connection';
 
         withdrawGate.classList.remove('hidden');
-        withdrawGateMsg.textContent = 'Connect Trust Wallet before submitting a withdrawal request.';
-        gateConnectBtn.classList.remove('hidden');
-        switchEthBtn.classList.add('hidden');
         withdrawAddr.value = '';
         withdrawNet.value = 'Not connected';
         withdrawSubmit.disabled = true;
@@ -1363,6 +1203,7 @@
       renderWalletState();
     }
 
+    // CoinGecko + Kraken market logic
     async function cg(path) {
       const res = await fetch('https://api.coingecko.com/api/v3' + path, { headers: { accept: 'application/json' } });
       if (!res.ok) throw new Error(res.status === 429 ? 'CoinGecko is rate-limiting. Showing Kraken instead.' : 'CoinGecko returned ' + res.status);
@@ -1422,6 +1263,7 @@
       renderTickerBar();
       syncTradeSummary();
       renderActiveTradesAndMovements(lastDash);
+      seedVirtualTape();
     }
 
     async function loadChart() {
@@ -1543,6 +1385,36 @@
         <polygon points="${areaPts}" fill="${fill}" />
         <polyline points="${pts.join(' ')}" fill="none" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
       `;
+    }
+
+    function pushTapeTick() {
+      const tape = $('virtualTape');
+      if (!tape) return;
+      const base = quotes.find(q => q.id === selected) || quotes[0];
+      const sym = base ? base.symbol : 'ETH';
+      const basePrice = base && base.price ? base.price : 2500;
+      const jitter = (Math.random() - 0.49) * 0.004 * basePrice;
+      const px = Math.max(0.01, basePrice + jitter);
+      const qty = (Math.random() * 2.4 + 0.05).toFixed(2);
+      const sideBuy = Math.random() > 0.45;
+      const now = new Date().toLocaleTimeString([], { hour12: false });
+      const row = document.createElement('div');
+      row.className = 'tape-row';
+      row.innerHTML = `
+        <span><strong class="${sideBuy ? 'up' : 'down'}">${sideBuy ? 'BUY' : 'SELL'}</strong> ${escapeHtml(sym)}</span>
+        <span>${qty}</span>
+        <span>${px >= 10 ? px.toFixed(2) : px.toFixed(4)}</span>
+        <span class="muted">${now}</span>
+      `;
+      tape.prepend(row);
+      while (tape.children.length > 14) tape.removeChild(tape.lastChild);
+    }
+
+    function seedVirtualTape() {
+      const tape = $('virtualTape');
+      if (!tape || tape.children.length) return;
+      for (let i = 0; i < 8; i++) pushTapeTick();
+      if (!tapeTimer) tapeTimer = setInterval(pushTapeTick, 2400);
     }
 
     function renderCharts(dash) {
@@ -1767,28 +1639,20 @@
       }
     };
 
-    function setAuthTab(mode) {
-      authMode = mode;
+    $('tabLogin').onclick = () => {
       clearGateError();
-      $('tabLogin').classList.toggle('active', mode === 'user');
-      $('tabAdminLogin').classList.toggle('active', mode === 'admin');
-      $('tabRegister').classList.toggle('active', mode === 'register');
-      $('loginForm').classList.toggle('hidden', mode === 'register');
-      $('registerForm').classList.toggle('hidden', mode !== 'register');
-      if (mode === 'admin') {
-        $('gateTitle').textContent = 'Admin Sign in';
-        $('gateSubtitle').textContent = 'Sign in with your administrator credentials.';
-        $('loginSubmitBtn').textContent = 'Sign in as Admin';
-      } else {
-        $('gateTitle').textContent = 'Sign in';
-        $('gateSubtitle').textContent = 'Sign in to access your trading terminal.';
-        $('loginSubmitBtn').textContent = 'Sign in';
-      }
-    }
-
-    $('tabLogin').onclick = () => setAuthTab('user');
-    $('tabAdminLogin').onclick = () => setAuthTab('admin');
-    $('tabRegister').onclick = () => setAuthTab('register');
+      $('tabLogin').classList.add('active');
+      $('tabRegister').classList.remove('active');
+      $('loginForm').classList.remove('hidden');
+      $('registerForm').classList.add('hidden');
+    };
+    $('tabRegister').onclick = () => {
+      clearGateError();
+      $('tabRegister').classList.add('active');
+      $('tabLogin').classList.remove('active');
+      $('registerForm').classList.remove('hidden');
+      $('loginForm').classList.add('hidden');
+    };
 
     $('tabDeposit').onclick = () => {
       clearActionNotice();
@@ -1806,23 +1670,22 @@
     };
 
     async function copyAcceptedEth() {
-      const ethAddr = $('ethDepositAddress').textContent.trim() || ACCEPTED_ETH;
-      const ok = await copyText(ethAddr);
+      const ok = await copyText(ACCEPTED_ETH);
       const errEl = $('walletError');
       if (ok) {
         errEl.classList.add('hidden');
         showContractNotice('Ethereum address copied.');
       } else {
-        errEl.textContent = ethAddr;
+        errEl.textContent = ACCEPTED_ETH;
         errEl.classList.remove('hidden');
       }
     }
 
     $('connectWalletBtn').onclick = connectTrustWalletFlow;
+    $('connectWalletInlineBtn').onclick = connectTrustWalletFlow;
+    $('copyEthTopBtn').onclick = copyAcceptedEth;
     $('copyEthAddress').onclick = copyAcceptedEth;
     $('gateConnectWalletBtn').onclick = connectTrustWalletFlow;
-    $('switchEthNetworkBtn').onclick = switchToEthereumMainnet;
-    $('contractPreset').addEventListener('change', syncPresetFields);
 
     $('linkServerWalletBtn').onclick = async () => {
       const provider = getTrustWalletProvider();
@@ -1841,23 +1704,24 @@
       e.preventDefault();
       const provider = getTrustWalletProvider();
       if (!provider || !walletState.connected || !walletState.address) {
-        return showContractNotice('Connect Trust Wallet before sending a contract call.', true);
+        return showContractNotice('Connect Trust Wallet before sending a smart contract call.', true);
       }
       const to = $('contractAddress').value.trim();
       if (!/^0x[a-fA-F0-9]{40}$/.test(to)) {
         return showContractNotice('Enter a valid 0x contract address.', true);
       }
       try {
-        const dataHex = await buildSimpleCalldata();
+        const dataHex = await encodeContractCalldata($('contractFnSig').value, $('contractCalldata').value);
         const valueHex = ethToWeiHex($('contractValueEth').value);
+        const txParams = {
+          from: walletState.address,
+          to,
+          value: valueHex,
+          data: dataHex
+        };
         const txHash = await provider.request({
           method: 'eth_sendTransaction',
-          params: [{
-            from: walletState.address,
-            to,
-            value: valueHex,
-            data: dataHex
-          }]
+          params: [txParams]
         });
         setConnectedWallet(
           walletState.address,
@@ -1867,9 +1731,9 @@
           walletState.networkId,
           txHash
         );
-        showContractNotice(`Transaction sent via Trust Wallet: ${txHash}`);
+        showContractNotice(`Smart contract transaction sent: ${txHash}`);
       } catch (err) {
-        showContractNotice(err.message || 'Contract call failed.', true);
+        showContractNotice(err.message || 'Smart contract call failed.', true);
       }
     });
 
@@ -1882,12 +1746,7 @@
       const box = $('depositAddressBox');
       const id = $('depositNetwork').value;
       let row = depositNetworks.find(item => item.id === id);
-      if (!row && id === 'ethereum') {
-        row = { id: 'ethereum', name: 'Ethereum', address: ACCEPTED_ETH };
-      }
-      if (row && row.id === 'ethereum' && row.address) {
-        $('ethDepositAddress').textContent = row.address;
-      }
+      if (id === 'ethereum') row = { id: 'ethereum', name: 'Ethereum', address: ACCEPTED_ETH };
       if (!row) {
         box.classList.add('hidden');
         box.replaceChildren();
@@ -1936,8 +1795,7 @@
         });
         $('depositAmount').value = '';
         renderDepositAddress();
-        const targetAddr = result.depositAddress || (network === 'ethereum' ? ACCEPTED_ETH : '');
-        showActionNotice(`Deposit request of ${money(amount)} submitted. Send ${network} to ${targetAddr}.`);
+        showActionNotice(`Deposit request of ${money(amount)} submitted. Send ${network} to ${network === 'ethereum' ? ACCEPTED_ETH : result.depositAddress}.`);
         await openAccount();
       } catch (err) {
         showActionNotice(err.message, true);
@@ -1956,7 +1814,7 @@
         return showActionNotice('Enter a valid withdrawal amount.', true);
       }
       const networkId = walletState.networkId || networkIdForChain(walletState.chainId, walletState.network);
-      if (networkId !== 'ethereum' || String(walletState.chainId) !== '1' || !/^0x[a-fA-F0-9]{40}$/.test(walletState.address)) {
+      if (networkId !== 'ethereum' || !/^0x[a-fA-F0-9]{40}$/.test(walletState.address)) {
         return showActionNotice('Withdrawals require a Trust Wallet address on Ethereum mainnet.', true);
       }
       try {
@@ -1980,12 +1838,11 @@
       try {
         const data = await api('/api/recurring-transactions');
         const items = data.items || [];
-        const wrap = $('recurringList');
         if (!items.length) {
-          wrap.innerHTML = '<p class="muted">No recurring transactions yet.</p>';
+          $('recurringList').innerHTML = '<p class="muted">No recurring transactions yet.</p>';
           return;
         }
-        wrap.innerHTML =
+        $('recurringList').innerHTML =
           '<table><thead><tr><th>Rule</th><th>Amount</th><th>Schedule</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
           items.map(r => `
             <tr>
@@ -1995,29 +1852,25 @@
               <td><span class="badge-proof">${escapeHtml(r.status)}</span></td>
               <td>
                 ${r.status === 'active'
-                  ? `<button class="btn rec-toggle-btn" type="button" data-id="${escapeHtml(r.id)}" data-action="pause">Pause</button>`
+                  ? `<button class="btn" type="button" onclick="toggleRecurring(${r.id}, 'pause')">Pause</button>`
                   : r.status === 'paused'
-                    ? `<button class="btn rec-toggle-btn" type="button" data-id="${escapeHtml(r.id)}" data-action="resume">Resume</button>`
+                    ? `<button class="btn" type="button" onclick="toggleRecurring(${r.id}, 'resume')">Resume</button>`
                     : '—'}
               </td>
             </tr>
           `).join('') +
           '</tbody></table>';
-
-        wrap.querySelectorAll('.rec-toggle-btn').forEach(btn => {
-          btn.addEventListener('click', async () => {
-            const id = btn.getAttribute('data-id');
-            const action = btn.getAttribute('data-action');
-            try {
-              await api(`/api/recurring-transactions/${encodeURIComponent(id)}/${encodeURIComponent(action)}`, { method: 'POST' });
-              await loadRecurring();
-            } catch (err) {
-              showActionNotice(err.message, true);
-            }
-          });
-        });
       } catch (_) {}
     }
+
+    window.toggleRecurring = async function(id, action) {
+      try {
+        await api(`/api/recurring-transactions/${id}/${action}`, { method: 'POST' });
+        await loadRecurring();
+      } catch (err) {
+        showActionNotice(err.message, true);
+      }
+    };
 
     $('recurringForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -2025,7 +1878,7 @@
       const actionType = $('recActionType').value;
       const networkId = walletState.networkId || networkIdForChain(walletState.chainId, walletState.network);
       if (actionType === 'withdrawal') {
-        if (!walletState.connected || networkId !== 'ethereum' || String(walletState.chainId) !== '1' || !/^0x[a-fA-F0-9]{40}$/.test(walletState.address || '')) {
+        if (!walletState.connected || networkId !== 'ethereum' || !/^0x[a-fA-F0-9]{40}$/.test(walletState.address || '')) {
           return showActionNotice('Connect Trust Wallet on Ethereum mainnet before scheduling a withdrawal.', true);
         }
       }
@@ -2050,38 +1903,25 @@
       }
     });
 
-    async function openAccount(meOverride = null) {
-      const me = meOverride || await api('/api/me');
+    async function openAccount() {
+      const me = await api('/api/me');
       if (!me.authenticated) return;
-      isAdminSession = Boolean(
-        me.isAdmin ||
-        me.admin ||
-        me.role === 'admin' ||
-        (Array.isArray(me.roles) && me.roles.includes('admin'))
-      );
       const dash = await api('/api/dashboard');
       lastDash = dash;
       clearGateError();
       $('gate').classList.add('hidden');
       $('account').classList.remove('hidden');
       $('logoutBtn').classList.remove('hidden');
-      $('adminBadge').classList.toggle('hidden', !isAdminSession);
-      $('hello').textContent = isAdminSession ? 'Admin Dashboard' : 'Dashboard';
+      if (me.user && me.user.role === 'admin') $('adminLink').classList.remove('hidden');
+      $('hello').textContent = 'Dashboard';
       paintBalances(dash);
-
-      if (!walletState.connected) {
-        try {
-          const saved = JSON.parse(localStorage.getItem('trust_wallet_session') || 'null');
-          if (saved && saved.connected && saved.address) {
-            saved.networkId = saved.networkId || networkIdForChain(saved.chainId, saved.network);
-            walletState = saved;
-          }
-        } catch (_) {}
-      }
-
-      const provider = getTrustWalletProvider();
-      if (provider) attachProviderEvents(provider);
-
+      try {
+        const saved = JSON.parse(localStorage.getItem('trust_wallet_session') || 'null');
+        if (saved && saved.connected && saved.address) {
+          saved.networkId = saved.networkId || networkIdForChain(saved.chainId, saved.network);
+          walletState = saved;
+        }
+      } catch (_) {}
       renderWalletState();
       renderActiveTradesAndMovements(dash);
       renderCharts(dash);
@@ -2094,36 +1934,15 @@
     $('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       clearGateError();
-      const payload = {
-        email: $('loginEmail').value,
-        password: $('loginPassword').value,
-        role: authMode === 'admin' ? 'admin' : 'user',
-        admin: authMode === 'admin'
-      };
       try {
-        let loginRes;
-        if (authMode === 'admin') {
-          try {
-            loginRes = await api('/api/admin/login', {
-              method: 'POST',
-              body: JSON.stringify(payload)
-            });
-          } catch (_) {
-            loginRes = await api('/api/login', {
-              method: 'POST',
-              body: JSON.stringify(payload)
-            });
-          }
-        } else {
-          loginRes = await api('/api/login', {
-            method: 'POST',
-            body: JSON.stringify(payload)
-          });
-        }
-        await openAccount({
-          authenticated: true,
-          isAdmin: authMode === 'admin' || Boolean(loginRes && (loginRes.isAdmin || loginRes.role === 'admin'))
+        await api('/api/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: $('loginEmail').value,
+            password: $('loginPassword').value
+          })
         });
+        await openAccount();
       } catch (err) {
         showGateError(err.message);
       }
@@ -2149,12 +1968,9 @@
 
     $('logoutBtn').addEventListener('click', async () => {
       try { await api('/api/logout', { method: 'POST' }); } catch (_) {}
-      isAdminSession = false;
-      $('adminBadge').classList.add('hidden');
       location.href = '/dashboard/apps';
     });
 
-    syncPresetFields();
     syncTradeSummary();
     renderRangeTabs();
     openAccount().catch(() => {});
