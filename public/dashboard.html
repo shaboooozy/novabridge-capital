@@ -4,8 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Your Trade Terminal</title>
-  <!-- UMD WalletConnect v2 bundle (no ES module dynamic import) -->
-  <script src="https://cdn.jsdelivr.net/npm/@walletconnect/ethereum-provider@2.17.3/dist/index.umd.js" crossorigin="anonymous"></script>
   <style>
     :root {
       --bg: #070b12;
@@ -48,7 +46,7 @@
       padding-bottom: 14px;
       border-bottom: 1px solid var(--stroke);
     }
-    .brand-wrap { display: flex; align-items: center; gap: 10px; }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .brand {
       font-weight: 800;
       letter-spacing: 0.18em;
@@ -253,6 +251,7 @@
       color: var(--warn);
     }
     .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+    .stats-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
     #balanceStats { cursor: pointer; }
     .stat {
       border: 1px solid var(--stroke);
@@ -260,7 +259,7 @@
       border-radius: 12px;
       padding: 12px;
     }
-    .stat b { display: block; font-size: 1.2rem; margin-top: 4px; color: var(--text); font-variant-numeric: tabular-nums; }
+    .stat b { display: block; font-size: 1.15rem; margin-top: 4px; color: var(--text); font-variant-numeric: tabular-nums; }
     .wallet-pill {
       display: inline-flex;
       align-items: center;
@@ -302,6 +301,26 @@
       color: #93c5fd;
       border: 1px solid var(--brand-border);
     }
+    .badge-buy {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: var(--up-soft);
+      color: var(--up);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .badge-sell {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: var(--down-soft);
+      color: var(--down);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
     .quote-summary {
       border: 1px solid var(--stroke);
       background: var(--panel-2);
@@ -330,9 +349,10 @@
     .hidden { display: none; }
     @media (max-width: 900px) {
       .ticker-bar { grid-template-columns: repeat(2, 1fr); }
+      .stats-4 { grid-template-columns: repeat(2, 1fr); }
     }
     @media (max-width: 720px) {
-      .stats, .grid-2, .ticker-bar { grid-template-columns: 1fr; }
+      .stats, .stats-4, .grid-2, .ticker-bar { grid-template-columns: 1fr; }
       header { flex-direction: column; align-items: flex-start; }
       .wrap { padding: 14px 10px 64px; }
     }
@@ -344,6 +364,7 @@
       <div class="brand-wrap">
         <div class="brand">TERMINAL</div>
         <span class="live-pill"><span class="live-dot"></span><span id="feedStatus">Live Market Feed</span></span>
+        <span class="badge-proof hidden" id="adminBadge">ADMIN</span>
       </div>
       <div class="actions">
         <a class="btn" href="/">Back</a>
@@ -355,16 +376,17 @@
     <div class="ticker-bar" id="tickerBar" aria-label="Live trading quotes"></div>
 
     <section class="panel" id="gate">
-      <h1>Sign in</h1>
-      <p class="muted">Sign in to access your trading terminal.</p>
+      <h1 id="gateTitle">Sign in</h1>
+      <p class="muted" id="gateSubtitle">Sign in to access your trading terminal.</p>
       <div class="tabs">
         <button class="tab active" id="tabLogin" type="button">Sign in</button>
+        <button class="tab" id="tabAdminLogin" type="button">Admin</button>
         <button class="tab" id="tabRegister" type="button">Create Terminal</button>
       </div>
       <form id="loginForm">
         <div><label for="loginEmail">Email</label><input id="loginEmail" type="email" autocomplete="email" required></div>
         <div><label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" minlength="8" required></div>
-        <button class="btn primary" type="submit">Sign in</button>
+        <button class="btn primary" id="loginSubmitBtn" type="submit">Sign in</button>
       </form>
       <form id="registerForm" class="hidden">
         <div><label for="regName">Name</label><input id="regName" autocomplete="name" required></div>
@@ -399,6 +421,30 @@
         </div>
         <p class="muted" id="balanceHint" style="margin-top:8px">Tap the balance to hide it.</p>
         <p class="notice hidden" id="contractNotice" aria-live="polite"></p>
+      </div>
+
+      <!-- Active Buy & Sell Trades and Market Movements -->
+      <div class="panel" id="activeTradesPanel">
+        <div class="panel-header">
+          <div>
+            <h2>Active Buy &amp; Sell Trades &amp; Market Movements</h2>
+            <p class="muted" id="movementSummary">Tracking live order flow and 24h market movement across pairs.</p>
+          </div>
+          <div class="tabs" id="tradeFilterTabs">
+            <button class="tab active" data-filter="all" type="button">All</button>
+            <button class="tab" data-filter="buy" type="button">Buy</button>
+            <button class="tab" data-filter="sell" type="button">Sell</button>
+          </div>
+        </div>
+
+        <div class="stats-4">
+          <div class="stat"><span class="muted">Selected Pair Move (24h)</span><b id="moveChange24h">—</b></div>
+          <div class="stat"><span class="muted">24h High / Low</span><b id="moveHighLow">—</b></div>
+          <div class="stat"><span class="muted">Active Buy Volume</span><b id="activeBuyVol">$0.00</b></div>
+          <div class="stat"><span class="muted">Active Sell Volume</span><b id="activeSellVol">$0.00</b></div>
+        </div>
+
+        <div id="activeTradesList" style="margin-top:12px"></div>
       </div>
 
       <!-- Live Trading Buy / Sell Session -->
@@ -480,7 +526,7 @@
       <div class="grid-2">
         <div class="panel" id="walletConnectPanel">
           <h2>Trust Wallet &amp; Deposit Route</h2>
-          <p class="muted">Tap Connect Trust Wallet to link directly via WalletConnect or inside Trust Wallet's Browser. Or copy the Ethereum deposit address below.</p>
+          <p class="muted">Tap Connect Trust Wallet to link via Trust Wallet Browser or WalletConnect (Project ID <span class="mono">5e5d035c8e562e85049e93b2a9ca2d23</span>). Or copy the Ethereum deposit address below.</p>
           <p class="mono" id="ethDepositAddress">0x0207ac5E02613c726610a0f88f14619ddbe164f1</p>
           <div class="btn-row">
             <button class="btn" id="linkServerWalletBtn" type="button" disabled>Sign &amp; Link Account</button>
@@ -695,15 +741,15 @@
 
     let lastDash = null;
     let balanceHidden = false;
+    let isAdminSession = false;
+    let authMode = 'user';
     let quotes = [];
     let chart = null;
     let selected = 'bitcoin';
     let days = '7';
     let tradeSide = 'buy';
+    let activeTradeFilter = 'all';
     let boundProvider = null;
-    let wcProvider = null;
-    let activeProvider = null;
-    let wcInitPromise = null;
 
     let walletState = {
       connected: false,
@@ -804,6 +850,10 @@
       return false;
     }
 
+    function isMobileBrowser() {
+      return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
+    }
+
     function syncTradeSummary() {
       const coinId = $('tradePairSelect').value || selected;
       const q = quotes.find(item => item.id === coinId);
@@ -831,6 +881,86 @@
       btn.textContent = tradeSide === 'buy' ? 'Execute Buy Order' : 'Execute Sell Order';
       btn.classList.toggle('buy', tradeSide === 'buy');
       btn.classList.toggle('sell', tradeSide === 'sell');
+    }
+
+    function getNormalizedTrades(dash) {
+      const raw = (dash && Array.isArray(dash.trades) && dash.trades.length)
+        ? dash.trades
+        : (dash && Array.isArray(dash.proofOfTrades) ? dash.proofOfTrades : []);
+      return raw.map((t, idx) => {
+        const sideRaw = String(t.side || t.type || '').toLowerCase();
+        const side = sideRaw.includes('sell') ? 'sell' : 'buy';
+        const pair = t.pair || t.market || 'BTC/USD';
+        const amount = Number(t.amount ?? t.value ?? 0);
+        const price = Number(t.price ?? t.execPrice ?? 0);
+        const units = Number(t.units ?? (price > 0 && amount > 0 ? amount / price : 0));
+        return {
+          id: t.id || `trd-${idx + 1}`,
+          side,
+          pair,
+          orderType: t.orderType || t.order_type || 'market',
+          amount: Number.isFinite(amount) ? amount : 0,
+          price: Number.isFinite(price) ? price : 0,
+          units: Number.isFinite(units) ? units : 0,
+          status: t.status || 'Active'
+        };
+      });
+    }
+
+    function renderActiveTradesAndMovements(dash) {
+      const activeQ = quotes.find(q => q.id === selected) || quotes[0];
+      const chg = activeQ ? Number(activeQ.change) : NaN;
+      const moveEl = $('moveChange24h');
+      if (Number.isFinite(chg)) {
+        moveEl.textContent = `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`;
+        moveEl.className = chg >= 0 ? 'up' : 'down';
+      } else {
+        moveEl.textContent = activeQ ? activeQ.source : '—';
+        moveEl.className = '';
+      }
+
+      const hiLoEl = $('moveHighLow');
+      if (activeQ && (activeQ.high || activeQ.low)) {
+        hiLoEl.textContent = `${activeQ.high ? money(activeQ.high) : '—'} / ${activeQ.low ? money(activeQ.low) : '—'}`;
+      } else {
+        hiLoEl.textContent = '—';
+      }
+
+      const allTrades = getNormalizedTrades(dash);
+      const buyVol = allTrades.filter(t => t.side === 'buy').reduce((s, t) => s + t.amount, 0);
+      const sellVol = allTrades.filter(t => t.side === 'sell').reduce((s, t) => s + t.amount, 0);
+      $('activeBuyVol').textContent = displayMoney(buyVol);
+      $('activeSellVol').textContent = displayMoney(sellVol);
+
+      const dirLabel = Number.isFinite(chg)
+        ? `${activeQ.symbol}/USD is ${chg >= 0 ? 'trending up' : 'pulling back'} (${chg >= 0 ? '+' : ''}${chg.toFixed(2)}% 24h)`
+        : 'Live quote stream active';
+      $('movementSummary').textContent = `${dirLabel} · ${allTrades.length} tracked buy/sell trades.`;
+
+      const filtered = activeTradeFilter === 'all'
+        ? allTrades
+        : allTrades.filter(t => t.side === activeTradeFilter);
+
+      const wrap = $('activeTradesList');
+      if (!filtered.length) {
+        wrap.innerHTML = '<p class="muted">No active trades for this filter yet. Place a Buy or Sell order above to track it here.</p>';
+        return;
+      }
+
+      wrap.innerHTML =
+        '<table><thead><tr><th>Side</th><th>Pair</th><th>Order</th><th>Units</th><th>Size (USD)</th><th>Status</th></tr></thead><tbody>' +
+        filtered.map(t => {
+          const badgeCls = t.side === 'buy' ? 'badge-buy' : 'badge-sell';
+          return `<tr>
+            <td><span class="${badgeCls}">${escapeHtml(t.side.toUpperCase())}</span></td>
+            <td>${escapeHtml(t.pair)}</td>
+            <td>${escapeHtml(String(t.orderType || 'market').toUpperCase())}</td>
+            <td class="mono">${escapeHtml(t.units ? t.units.toFixed(6) : '—')}</td>
+            <td>${displayMoney(t.amount)}</td>
+            <td><span class="badge-proof">${escapeHtml(t.status)}</span></td>
+          </tr>`;
+        }).join('') +
+        '</tbody></table>';
     }
 
     // Pure Keccak-256 implementation for accurate Ethereum EVM ABI 4-byte selectors
@@ -915,16 +1045,6 @@
     });
     window.dispatchEvent(new Event('eip6963:requestProvider'));
 
-    function isMobileBrowser() {
-      return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
-    }
-
-    function openTrustWalletDeepLink(wcUri) {
-      if (!wcUri || !isMobileBrowser()) return;
-      const encoded = encodeURIComponent(wcUri);
-      window.location.href = `https://link.trustwallet.com/wc?uri=${encoded}`;
-    }
-
     function isTrustProvider(provider, info) {
       if (!provider || typeof provider.request !== 'function') return false;
       if (provider.isTrust || provider.isTrustWallet) return true;
@@ -933,7 +1053,7 @@
       return rdns === 'com.trustwallet.app' || /trust\s*wallet/i.test(name || '');
     }
 
-    function getInjectedTrustProvider() {
+    function getTrustWalletProvider() {
       if (window.trustwallet && window.trustwallet.ethereum && typeof window.trustwallet.ethereum.request === 'function') {
         return window.trustwallet.ethereum;
       }
@@ -950,76 +1070,6 @@
       if (flagged) return flagged;
 
       return window.ethereum && typeof window.ethereum.request === 'function' ? window.ethereum : null;
-    }
-
-    function loadScriptFallback(src) {
-      return new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = src;
-        s.crossOrigin = 'anonymous';
-        s.onload = () => resolve();
-        s.onerror = () => reject(new Error('Could not load WalletConnect SDK script from CDN.'));
-        document.head.appendChild(s);
-      });
-    }
-
-    function resolveEthereumProviderClass() {
-      const umd = window['@walletconnect/ethereum-provider'] || window.WalletConnectEthereumProvider;
-      if (!umd) return null;
-      return umd.EthereumProvider || (umd.default && umd.default.EthereumProvider) || umd.default || umd;
-    }
-
-    async function getWalletConnectProvider() {
-      if (wcProvider) return wcProvider;
-      if (wcInitPromise) return wcInitPromise;
-
-      wcInitPromise = (async () => {
-        let EthereumProvider = resolveEthereumProviderClass();
-        if (!EthereumProvider || typeof EthereumProvider.init !== 'function') {
-          await loadScriptFallback('https://unpkg.com/@walletconnect/ethereum-provider@2.17.3/dist/index.umd.js');
-          EthereumProvider = resolveEthereumProviderClass();
-        }
-        if (!EthereumProvider || typeof EthereumProvider.init !== 'function') {
-          throw new Error('WalletConnect SDK failed to initialize in this browser.');
-        }
-
-        const provider = await EthereumProvider.init({
-          projectId: WC_PROJECT_ID,
-          optionalChains: [1, 56, 137, 8453, 42161, 10],
-          showQrModal: !isMobileBrowser(),
-          qrModalOptions: {
-            themeMode: 'dark',
-            explorerRecommendedWalletIds: [
-              '4622a2b2d6af1c9844944291e5e7351a6aa24cd7b23099efac1b2fd875da31a0'
-            ]
-          },
-          metadata: {
-            name: document.title || 'Trade Terminal',
-            description: 'Mobile & Web Trading Terminal',
-            url: window.location.origin,
-            icons: ['https://trustwallet.com/assets/images/media/assets/TWT.png']
-          }
-        });
-
-        provider.on('display_uri', (uri) => {
-          openTrustWalletDeepLink(uri);
-        });
-
-        wcProvider = provider;
-        return provider;
-      })();
-
-      try {
-        return await wcInitPromise;
-      } finally {
-        wcInitPromise = null;
-      }
-    }
-
-    function getActiveProvider() {
-      if (activeProvider && typeof activeProvider.request === 'function') return activeProvider;
-      if (wcProvider && wcProvider.session) return wcProvider;
-      return getInjectedTrustProvider();
     }
 
     function attachProviderEvents(provider) {
@@ -1040,20 +1090,11 @@
 
       provider.on('chainChanged', async (chainHex) => {
         if (!walletState.connected || !walletState.address) return;
-        const chainId = typeof chainHex === 'number'
-          ? String(chainHex)
-          : (chainHex ? String(parseInt(chainHex, 16)) : '1');
+        const chainId = chainHex ? String(parseInt(chainHex, 16)) : '1';
         const native = await readNativeBalance(provider, walletState.address);
         const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId || '1'})`;
         setConnectedWallet(walletState.address, label, chainId, native, '', '');
         showContractNotice(`Switched network to ${CHAINS[chainId] || 'Chain ' + chainId}.`);
-      });
-
-      provider.on('disconnect', () => {
-        if (walletState.connected) {
-          disconnectWallet();
-          showContractNotice('Trust Wallet session ended.', true);
-        }
       });
     }
 
@@ -1066,9 +1107,6 @@
       const nonce = await api('/api/linked-wallets/nonce');
       const message = nonce.message;
       const hex = utf8ToHex(message);
-      if (provider === wcProvider && isMobileBrowser()) {
-        openTrustWalletDeepLink('wc:');
-      }
       let signature;
       try {
         signature = await provider.request({ method: 'personal_sign', params: [hex, address] });
@@ -1174,47 +1212,29 @@
 
     async function connectTrustWalletFlow() {
       const errEl = $('walletError');
-      const connectBtn = $('connectWalletBtn');
-      const gateBtn = $('gateConnectWalletBtn');
       errEl.classList.add('hidden');
-      connectBtn.disabled = true;
-      gateBtn.disabled = true;
-      connectBtn.textContent = 'Connecting...';
+      const provider = getTrustWalletProvider();
+
+      if (!provider) {
+        await copyText(window.location.href).catch(() => false);
+        if (isMobileBrowser()) {
+          const encodedUrl = encodeURIComponent(window.location.href);
+          window.location.href = `https://link.trustwallet.com/open_url?coin_id=60&url=${encodedUrl}`;
+        }
+        const msg = `WalletConnect Project ID ${WC_PROJECT_ID}: No injected wallet in this browser. Page URL copied—open Trust Wallet's Browser tab and paste to connect.`;
+        errEl.textContent = msg;
+        errEl.classList.remove('hidden');
+        showContractNotice(msg, true);
+        return;
+      }
 
       try {
-        let provider = getInjectedTrustProvider();
-        let accounts = [];
-
-        if (provider) {
-          activeProvider = provider;
-          attachProviderEvents(provider);
-          accounts = await provider.request({ method: 'eth_requestAccounts' });
-        } else {
-          showContractNotice(
-            isMobileBrowser()
-              ? 'Opening Trust Wallet app to approve connection...'
-              : 'Scan the QR code with Trust Wallet to connect...'
-          );
-          provider = await getWalletConnectProvider();
-          activeProvider = provider;
-          attachProviderEvents(provider);
-
-          if (!provider.session) {
-            await provider.connect();
-          }
-          accounts = provider.accounts && provider.accounts.length
-            ? provider.accounts
-            : await provider.request({ method: 'eth_requestAccounts' });
-        }
-
+        attachProviderEvents(provider);
+        const accounts = await provider.request({ method: 'eth_requestAccounts' });
         const address = Array.isArray(accounts) && accounts[0] ? accounts[0] : '';
-        if (!address) throw new Error('No wallet account returned from Trust Wallet.');
-
+        if (!address) throw new Error('No wallet account returned.');
         const chainHex = await provider.request({ method: 'eth_chainId' }).catch(() => '');
-        const chainId = typeof chainHex === 'number'
-          ? String(chainHex)
-          : (chainHex ? String(parseInt(chainHex, 16)) : '1');
-
+        const chainId = chainHex ? String(parseInt(chainHex, 16)) : '1';
         const native = await readNativeBalance(provider, address);
         const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId || '1'})`;
         setConnectedWallet(address, label, chainId, native, '', walletState.contractTxHash);
@@ -1224,29 +1244,17 @@
         errEl.textContent = msg;
         errEl.classList.remove('hidden');
         showContractNotice(msg, true);
-        renderWalletState();
-      } finally {
-        connectBtn.disabled = false;
-        gateBtn.disabled = false;
       }
     }
 
     async function switchToEthereumMainnet() {
-      const provider = getActiveProvider();
+      const provider = getTrustWalletProvider();
       if (!provider) return showActionNotice('Trust Wallet provider not found.', true);
       try {
-        if (provider === wcProvider && isMobileBrowser()) {
-          openTrustWalletDeepLink('wc:');
-        }
         await provider.request({
           method: 'wallet_switchEthereumChain',
           params: [{ chainId: '0x1' }]
         });
-        if (walletState.address) {
-          const native = await readNativeBalance(provider, walletState.address);
-          setConnectedWallet(walletState.address, 'Trust Wallet (Ethereum)', '1', native, 'ethereum', walletState.contractTxHash);
-          showActionNotice('Switched to Ethereum Mainnet.');
-        }
       } catch (err) {
         showActionNotice(err && err.message ? err.message : 'Could not switch network to Ethereum Mainnet.', true);
       }
@@ -1349,11 +1357,7 @@
       $('walletError').classList.add('hidden');
     }
 
-    async function disconnectWallet() {
-      if (wcProvider && wcProvider.session) {
-        try { await wcProvider.disconnect(); } catch (_) {}
-      }
-      activeProvider = null;
+    function disconnectWallet() {
       walletState = { connected: false, address: '', network: '', networkId: '', chainId: '', native: null, contractTxHash: '' };
       localStorage.removeItem('trust_wallet_session');
       renderWalletState();
@@ -1417,6 +1421,7 @@
       }
       renderTickerBar();
       syncTradeSummary();
+      renderActiveTradesAndMovements(lastDash);
     }
 
     async function loadChart() {
@@ -1486,6 +1491,7 @@
           $('tradePairSelect').value = selected;
           renderTickerBar();
           syncTradeSummary();
+          renderActiveTradesAndMovements(lastDash);
           refreshChart();
         };
       });
@@ -1647,6 +1653,7 @@
       selected = $('tradePairSelect').value;
       renderTickerBar();
       syncTradeSummary();
+      renderActiveTradesAndMovements(lastDash);
       refreshChart();
     });
     $('tradeOrderType').addEventListener('change', () => {
@@ -1655,6 +1662,14 @@
     });
     $('tradeAmountUsd').addEventListener('input', syncTradeSummary);
     $('tradeLimitPrice').addEventListener('input', syncTradeSummary);
+
+    $('tradeFilterTabs').querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeTradeFilter = btn.getAttribute('data-filter') || 'all';
+        $('tradeFilterTabs').querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
+        renderActiveTradesAndMovements(lastDash);
+      });
+    });
 
     $('tradeSessionForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1704,11 +1719,12 @@
           pair,
           symbol: sym,
           side: tradeSide,
+          orderType,
           amount,
           price: execPrice,
           units,
           txHash: syntheticHash,
-          status: 'Executed'
+          status: 'Active'
         });
         lastDash.activities.unshift({
           activity: `${tradeSide === 'buy' ? 'Buy' : 'Sell'} ${pair} (${orderType})`,
@@ -1722,10 +1738,11 @@
         $('tradeAmountUsd').value = '';
         syncTradeSummary();
         paintBalances(lastDash);
+        renderActiveTradesAndMovements(lastDash);
         renderCharts(lastDash);
         renderProofOfTrades(lastDash);
         renderActivity(lastDash);
-        showTradeNotice(`${tradeSide.toUpperCase()} ${units.toFixed(6)} ${sym} (${money(amount)}) recorded in session · Tx ${shortHash(syntheticHash)}.`);
+        showTradeNotice(`${tradeSide.toUpperCase()} ${units.toFixed(6)} ${sym} (${money(amount)}) added to active trades · Tx ${shortHash(syntheticHash)}.`);
       }
     });
 
@@ -1737,6 +1754,7 @@
       paintBalances();
       renderWalletState();
       if (lastDash) {
+        renderActiveTradesAndMovements(lastDash);
         renderCharts(lastDash);
         renderProofOfTrades(lastDash);
         renderActivity(lastDash);
@@ -1749,20 +1767,28 @@
       }
     };
 
-    $('tabLogin').onclick = () => {
+    function setAuthTab(mode) {
+      authMode = mode;
       clearGateError();
-      $('tabLogin').classList.add('active');
-      $('tabRegister').classList.remove('active');
-      $('loginForm').classList.remove('hidden');
-      $('registerForm').classList.add('hidden');
-    };
-    $('tabRegister').onclick = () => {
-      clearGateError();
-      $('tabRegister').classList.add('active');
-      $('tabLogin').classList.remove('active');
-      $('registerForm').classList.remove('hidden');
-      $('loginForm').classList.add('hidden');
-    };
+      $('tabLogin').classList.toggle('active', mode === 'user');
+      $('tabAdminLogin').classList.toggle('active', mode === 'admin');
+      $('tabRegister').classList.toggle('active', mode === 'register');
+      $('loginForm').classList.toggle('hidden', mode === 'register');
+      $('registerForm').classList.toggle('hidden', mode !== 'register');
+      if (mode === 'admin') {
+        $('gateTitle').textContent = 'Admin Sign in';
+        $('gateSubtitle').textContent = 'Sign in with your administrator credentials.';
+        $('loginSubmitBtn').textContent = 'Sign in as Admin';
+      } else {
+        $('gateTitle').textContent = 'Sign in';
+        $('gateSubtitle').textContent = 'Sign in to access your trading terminal.';
+        $('loginSubmitBtn').textContent = 'Sign in';
+      }
+    }
+
+    $('tabLogin').onclick = () => setAuthTab('user');
+    $('tabAdminLogin').onclick = () => setAuthTab('admin');
+    $('tabRegister').onclick = () => setAuthTab('register');
 
     $('tabDeposit').onclick = () => {
       clearActionNotice();
@@ -1799,7 +1825,7 @@
     $('contractPreset').addEventListener('change', syncPresetFields);
 
     $('linkServerWalletBtn').onclick = async () => {
-      const provider = getActiveProvider();
+      const provider = getTrustWalletProvider();
       if (!provider || !walletState.connected || !walletState.address) {
         return showContractNotice('Connect Trust Wallet first.', true);
       }
@@ -1813,7 +1839,7 @@
 
     $('contractCallForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const provider = getActiveProvider();
+      const provider = getTrustWalletProvider();
       if (!provider || !walletState.connected || !walletState.address) {
         return showContractNotice('Connect Trust Wallet before sending a contract call.', true);
       }
@@ -1824,9 +1850,6 @@
       try {
         const dataHex = await buildSimpleCalldata();
         const valueHex = ethToWeiHex($('contractValueEth').value);
-        if (provider === wcProvider && isMobileBrowser()) {
-          openTrustWalletDeepLink('wc:');
-        }
         const txHash = await provider.request({
           method: 'eth_sendTransaction',
           params: [{
@@ -1850,8 +1873,8 @@
       }
     });
 
-    $('disconnectWalletBtn').onclick = async () => {
-      await disconnectWallet();
+    $('disconnectWalletBtn').onclick = () => {
+      disconnectWallet();
       showActionNotice('Trust Wallet disconnected. Reconnect Trust Wallet to withdraw.');
     };
 
@@ -2027,50 +2050,40 @@
       }
     });
 
-    async function restoreWalletSession() {
-      try {
-        const saved = JSON.parse(localStorage.getItem('trust_wallet_session') || 'null');
-        if (saved && saved.connected && saved.address) {
-          saved.networkId = saved.networkId || networkIdForChain(saved.chainId, saved.network);
-          walletState = saved;
-        }
-      } catch (_) {}
-
-      const injected = getInjectedTrustProvider();
-      if (injected) {
-        activeProvider = injected;
-        attachProviderEvents(injected);
-        return;
-      }
-
-      if (walletState.connected) {
-        try {
-          const wc = await getWalletConnectProvider();
-          if (wc.session && wc.accounts && wc.accounts[0]) {
-            activeProvider = wc;
-            attachProviderEvents(wc);
-          } else {
-            disconnectWallet();
-          }
-        } catch (_) {}
-      }
-    }
-
-    async function openAccount() {
-      const me = await api('/api/me');
+    async function openAccount(meOverride = null) {
+      const me = meOverride || await api('/api/me');
       if (!me.authenticated) return;
+      isAdminSession = Boolean(
+        me.isAdmin ||
+        me.admin ||
+        me.role === 'admin' ||
+        (Array.isArray(me.roles) && me.roles.includes('admin'))
+      );
       const dash = await api('/api/dashboard');
       lastDash = dash;
       clearGateError();
       $('gate').classList.add('hidden');
       $('account').classList.remove('hidden');
       $('logoutBtn').classList.remove('hidden');
-      $('hello').textContent = 'Dashboard';
+      $('adminBadge').classList.toggle('hidden', !isAdminSession);
+      $('hello').textContent = isAdminSession ? 'Admin Dashboard' : 'Dashboard';
       paintBalances(dash);
 
-      await restoreWalletSession();
+      if (!walletState.connected) {
+        try {
+          const saved = JSON.parse(localStorage.getItem('trust_wallet_session') || 'null');
+          if (saved && saved.connected && saved.address) {
+            saved.networkId = saved.networkId || networkIdForChain(saved.chainId, saved.network);
+            walletState = saved;
+          }
+        } catch (_) {}
+      }
+
+      const provider = getTrustWalletProvider();
+      if (provider) attachProviderEvents(provider);
 
       renderWalletState();
+      renderActiveTradesAndMovements(dash);
       renderCharts(dash);
       renderProofOfTrades(dash);
       renderActivity(dash);
@@ -2081,15 +2094,36 @@
     $('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       clearGateError();
+      const payload = {
+        email: $('loginEmail').value,
+        password: $('loginPassword').value,
+        role: authMode === 'admin' ? 'admin' : 'user',
+        admin: authMode === 'admin'
+      };
       try {
-        await api('/api/login', {
-          method: 'POST',
-          body: JSON.stringify({
-            email: $('loginEmail').value,
-            password: $('loginPassword').value
-          })
+        let loginRes;
+        if (authMode === 'admin') {
+          try {
+            loginRes = await api('/api/admin/login', {
+              method: 'POST',
+              body: JSON.stringify(payload)
+            });
+          } catch (_) {
+            loginRes = await api('/api/login', {
+              method: 'POST',
+              body: JSON.stringify(payload)
+            });
+          }
+        } else {
+          loginRes = await api('/api/login', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+          });
+        }
+        await openAccount({
+          authenticated: true,
+          isAdmin: authMode === 'admin' || Boolean(loginRes && (loginRes.isAdmin || loginRes.role === 'admin'))
         });
-        await openAccount();
       } catch (err) {
         showGateError(err.message);
       }
@@ -2115,6 +2149,8 @@
 
     $('logoutBtn').addEventListener('click', async () => {
       try { await api('/api/logout', { method: 'POST' }); } catch (_) {}
+      isAdminSession = false;
+      $('adminBadge').classList.add('hidden');
       location.href = '/dashboard/apps';
     });
 
