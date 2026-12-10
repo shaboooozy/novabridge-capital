@@ -177,7 +177,7 @@
       min-height: 40px;
       font-family: inherit;
     }
-    textarea { min-height: 76px; resize: vertical; }
+    textarea { min-height: 64px; resize: vertical; }
     input:focus, select:focus, textarea:focus {
       outline: 2px solid rgba(59, 130, 246, 0.28);
       border-color: var(--brand);
@@ -364,7 +364,7 @@
         <div class="panel-header">
           <div>
             <h1 id="hello">Portfolio</h1>
-            <p class="muted" id="contractStatus">Terminal session: awaiting Trust Wallet connection</p>
+            <p class="muted" id="contractStatus">Terminal session: awaiting Mobile Trust Wallet connection</p>
           </div>
           <div class="actions">
             <span class="wallet-pill" id="walletBadge">
@@ -372,6 +372,7 @@
               <span id="walletStatusText">Trust Wallet disconnected</span>
             </span>
             <button class="btn primary" id="connectWalletBtn" type="button">Connect Trust Wallet</button>
+            <a class="btn" id="openTrustMobileLink" href="#">Open in Trust Wallet</a>
             <button class="btn" id="copyEthTopBtn" type="button">Copy ETH address</button>
             <button class="btn hidden" id="disconnectWalletBtn" type="button">Disconnect</button>
           </div>
@@ -405,43 +406,73 @@
         </div>
       </div>
 
-      <!-- Trust Wallet Connection & Smart Contract Call Panel -->
+      <!-- Mobile Trust Wallet & Simple Smart Contract Call Panel -->
       <div class="grid-2">
         <div class="panel" id="walletConnectPanel">
-          <h2>Trust Wallet &amp; Deposit Route</h2>
-          <p class="muted">Connect Trust Wallet directly for on-chain signing/contract calls, or copy the Ethereum deposit address below.</p>
+          <h2>Mobile Trust Wallet &amp; Deposit Route</h2>
+          <p class="muted">Open this page inside the Trust Wallet mobile app browser to connect and sign contract calls directly on your phone. Or copy the Ethereum deposit address below.</p>
           <p class="mono" id="ethDepositAddress">0x0207ac5E02613c726610a0f88f14619ddbe164f1</p>
           <div class="btn-row">
             <button class="btn primary" id="connectWalletInlineBtn" type="button">Connect Trust Wallet</button>
-            <button class="btn" id="linkServerWalletBtn" type="button" disabled>Sign &amp; Link to Account</button>
+            <a class="btn" id="openTrustMobileInline" href="#">Open in Trust Wallet</a>
+            <button class="btn" id="linkServerWalletBtn" type="button" disabled>Sign &amp; Link Account</button>
             <button class="btn" id="copyEthAddress" type="button">Copy address</button>
           </div>
           <p class="notice error hidden" id="walletError"></p>
         </div>
 
         <div class="panel" id="contractCallPanel">
-          <h2>Smart Contract Call (eth_sendTransaction)</h2>
-          <p class="muted">Send a contract transaction from connected Trust Wallet.</p>
+          <h2>Smart Contract Call (Mobile)</h2>
+          <p class="muted">Pick what you want to do in plain terms. The app turns your inputs into the hex format Ethereum expects when Trust Wallet pops up.</p>
           <form id="contractCallForm">
             <div>
-              <label for="contractAddress">Contract Address (To)</label>
-              <input id="contractAddress" class="mono" placeholder="0x..." required>
+              <label for="contractAddress">Contract Address (Where to send the call)</label>
+              <input id="contractAddress" class="mono" placeholder="0x1234... (contract address)" required>
             </div>
             <div class="grid-2">
               <div>
-                <label for="contractValueEth">ETH Value</label>
-                <input id="contractValueEth" type="number" step="any" min="0" value="0">
+                <label for="contractPreset">What do you want to call?</label>
+                <select id="contractPreset">
+                  <option value="eth_send">Send ETH only (no function)</option>
+                  <option value="deposit_amount">Deposit / Stake an amount (whole number)</option>
+                  <option value="transfer_to">Send tokens/amount to an address</option>
+                  <option value="custom_fn">Custom function name + values</option>
+                </select>
               </div>
               <div>
-                <label for="contractFnSig">Function Selector / Signature (Optional)</label>
-                <input id="contractFnSig" class="mono" placeholder="deposit(uint256) or 0xa9059cbb">
+                <label for="contractValueEth">ETH to send with call</label>
+                <input id="contractValueEth" type="number" step="any" min="0" value="0">
               </div>
             </div>
-            <div>
-              <label for="contractCalldata">Calldata Hex (0x...) or ABI Params</label>
-              <textarea id="contractCalldata" class="mono" placeholder="0x... (raw hex calldata, or JSON/comma args if function signature is provided)"></textarea>
+
+            <div id="presetAmountBox" class="hidden">
+              <label for="contractAmountInput">Amount (number, e.g. 100)</label>
+              <input id="contractAmountInput" type="number" step="any" min="0" placeholder="100">
             </div>
-            <button class="btn primary" id="sendContractTxBtn" type="submit" disabled>Send Smart Contract Call</button>
+
+            <div id="presetRecipientBox" class="hidden">
+              <label for="contractRecipientInput">Recipient Wallet Address (0x...)</label>
+              <input id="contractRecipientInput" class="mono" placeholder="0x...">
+            </div>
+
+            <div id="customFnBox" class="hidden">
+              <div class="grid-2">
+                <div>
+                  <label for="contractFnName">Function Name (e.g. claim or deposit)</label>
+                  <input id="contractFnName" placeholder="claim">
+                </div>
+                <div>
+                  <label for="contractFnArgs">Values (comma-separated, optional)</label>
+                  <input id="contractFnArgs" placeholder="100">
+                </div>
+              </div>
+              <div style="margin-top:8px">
+                <label for="contractRawHex">Or paste ready hex data (0x...) directly</label>
+                <textarea id="contractRawHex" class="mono" placeholder="Leave blank if using function name above, or paste 0x..."></textarea>
+              </div>
+            </div>
+
+            <button class="btn primary" id="sendContractTxBtn" type="submit" disabled>Send via Trust Wallet</button>
           </form>
         </div>
       </div>
@@ -691,6 +722,13 @@
       return false;
     }
 
+    // Mobile Trust Wallet deep-link helper for opening inside Trust Wallet's in-app browser
+    function updateTrustMobileLinks() {
+      const deepLink = 'https://link.trustwallet.com/open_url?coin_id=60&url=' + encodeURIComponent(location.href);
+      if ($('openTrustMobileLink')) $('openTrustMobileLink').href = deepLink;
+      if ($('openTrustMobileInline')) $('openTrustMobileInline').href = deepLink;
+    }
+
     const announcedProviders = [];
     window.addEventListener('eip6963:announceProvider', (event) => {
       if (event.detail && event.detail.provider) announcedProviders.push(event.detail);
@@ -705,21 +743,23 @@
       return rdns === 'com.trustwallet.app' || /trust\s*wallet/i.test(name || '');
     }
 
+    // Mobile-first Trust Wallet provider lookup
     function getTrustWalletProvider() {
+      if (window.trustwallet && window.trustwallet.ethereum && typeof window.trustwallet.ethereum.request === 'function') {
+        return window.trustwallet.ethereum;
+      }
+      if (window.trustwallet && typeof window.trustwallet.request === 'function') {
+        return window.trustwallet;
+      }
       const announced = announcedProviders.find(item => isTrustProvider(item.provider, item.info));
       if (announced) return announced.provider;
-      const trustRoot = window.trustwallet;
-      if (trustRoot) {
-        if (trustRoot.ethereum && typeof trustRoot.ethereum.request === 'function') return trustRoot.ethereum;
-        if (typeof trustRoot.request === 'function') return trustRoot;
-      }
+
       const list = [];
       if (window.ethereum) list.push(window.ethereum);
       if (window.ethereum && Array.isArray(window.ethereum.providers)) list.push(...window.ethereum.providers);
       const flagged = list.find(provider => isTrustProvider(provider));
       if (flagged) return flagged;
-      const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      if (mobile && window.ethereum && typeof window.ethereum.request === 'function') return window.ethereum;
+
       return window.ethereum && typeof window.ethereum.request === 'function' ? window.ethereum : null;
     }
 
@@ -760,6 +800,7 @@
       }
     }
 
+    // Converts decimal ETH (like "0.01") into hex wei for Ethereum transactions
     function ethToWeiHex(ethAmount) {
       const clean = String(ethAmount || '0').trim();
       const [wholePart, fracPart = ''] = clean.split('.');
@@ -769,56 +810,77 @@
       return '0x' + wei.toString(16);
     }
 
-    function padWord(hexNoPrefix) {
-      return hexNoPrefix.padStart(64, '0');
+    // Pads a value into a 32-byte (64 hex characters) slot expected by smart contracts
+    function pad32Hex(hexWithout0x) {
+      return String(hexWithout0x).replace(/^0x/i, '').padStart(64, '0');
     }
 
-    async function encodeContractCalldata(fnSig, rawInput) {
-      const trimmed = (rawInput || '').trim();
-      if (!fnSig && !trimmed) return '0x';
-      if (!fnSig && /^0x[0-9a-fA-F]*$/.test(trimmed)) {
-        return trimmed.length % 2 === 0 ? trimmed : '0x0' + trimmed.slice(2);
+    function encodeUintSlot(value) {
+      const num = BigInt(String(value).trim() || '0');
+      if (num < 0n) throw new Error('Amount cannot be negative.');
+      return pad32Hex(num.toString(16));
+    }
+
+    function encodeAddressSlot(addr) {
+      const clean = String(addr || '').trim().toLowerCase().replace(/^0x/, '');
+      if (!/^[0-9a-f]{40}$/.test(clean)) {
+        throw new Error('Enter a valid 0x wallet address.');
+      }
+      return pad32Hex(clean);
+    }
+
+    async function selectorFromSignature(signatureText) {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(signatureText));
+      const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+      return '0x' + hex.slice(0, 8);
+    }
+
+    // Builds the "data" payload in simple terms so you don't have to guess hex
+    async function buildSimpleCalldata() {
+      const preset = $('contractPreset').value;
+
+      if (preset === 'eth_send') {
+        return '0x';
+      }
+      if (preset === 'deposit_amount') {
+        const amt = $('contractAmountInput').value;
+        if (amt === '' || Number(amt) <= 0) throw new Error('Enter a deposit/stake amount.');
+        // Standard deposit(uint256) 4-byte selector + 32-byte amount
+        return '0xb6b55f25' + encodeUintSlot(amt);
+      }
+      if (preset === 'transfer_to') {
+        const toAddr = encodeAddressSlot($('contractRecipientInput').value);
+        const amt = $('contractAmountInput').value;
+        if (amt === '' || Number(amt) <= 0) throw new Error('Enter an amount to send.');
+        // Standard transfer(address,uint256) 4-byte selector + 32-byte address + 32-byte amount
+        return '0xa9059cbb' + toAddr + encodeUintSlot(amt);
       }
 
-      const sigMatch = (fnSig || '').trim().match(/^([a-zA-Z0-9_]+)\(([^)]*)\)$/);
-      let selector = '';
-      let types = [];
-      if (sigMatch) {
-        types = sigMatch[2].split(',').map(s => s.trim()).filter(Boolean);
-        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sigMatch[1] + '(' + types.join(',') + ')'));
-        const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
-        selector = '0x' + hex.slice(0, 8);
-      } else if (/^0x[0-9a-fA-F]{8}$/.test((fnSig || '').trim())) {
-        selector = fnSig.trim().toLowerCase();
+      // Custom function or direct 0x hex
+      const rawHex = ($('contractRawHex').value || '').trim();
+      if (rawHex && !($('contractFnName').value || '').trim()) {
+        if (!/^0x[0-9a-fA-F]*$/.test(rawHex)) throw new Error('Hex data must start with 0x.');
+        return rawHex;
       }
 
-      if (!trimmed) return selector || '0x';
-      if (/^0x[0-9a-fA-F]+$/.test(trimmed)) {
-        return selector ? selector + trimmed.slice(2) : trimmed;
-      }
+      const fnName = ($('contractFnName').value || '').trim();
+      if (!fnName) return '0x';
 
-      let args;
-      try {
-        args = trimmed.startsWith('[') ? JSON.parse(trimmed) : trimmed.split(',').map(v => v.trim());
-      } catch (_) {
-        args = trimmed.split(',').map(v => v.trim());
-      }
+      const argsText = ($('contractFnArgs').value || '').trim();
+      const args = argsText ? argsText.split(',').map(s => s.trim()).filter(Boolean) : [];
+      const types = args.map(a => (/^0x[0-9a-fA-F]{40}$/.test(a) ? 'address' : 'uint256'));
+      const sel = await selectorFromSignature(`${fnName}(${types.join(',')})`);
+      const encodedArgs = args.map(a =>
+        /^0x[0-9a-fA-F]{40}$/.test(a) ? encodeAddressSlot(a) : encodeUintSlot(a)
+      ).join('');
+      return sel + encodedArgs;
+    }
 
-      const encodedArgs = args.map((arg, idx) => {
-        const t = types[idx] || '';
-        if (typeof arg === 'string' && /^0x[0-9a-fA-F]{40}$/.test(arg)) {
-          return padWord(arg.slice(2).toLowerCase());
-        }
-        if (t.startsWith('uint') || t.startsWith('int') || /^[0-9]+$/.test(String(arg))) {
-          return padWord(BigInt(arg).toString(16));
-        }
-        if (t === 'bool' || arg === true || arg === false) {
-          return padWord(arg ? '1' : '0');
-        }
-        return padWord(utf8ToHex(String(arg)).slice(2).slice(0, 64));
-      }).join('');
-
-      return (selector || '0x') + encodedArgs;
+    function syncPresetFields() {
+      const preset = $('contractPreset').value;
+      $('presetAmountBox').classList.toggle('hidden', preset !== 'deposit_amount' && preset !== 'transfer_to');
+      $('presetRecipientBox').classList.toggle('hidden', preset !== 'transfer_to');
+      $('customFnBox').classList.toggle('hidden', preset !== 'custom_fn');
     }
 
     async function connectTrustWalletFlow() {
@@ -826,9 +888,10 @@
       errEl.classList.add('hidden');
       const provider = getTrustWalletProvider();
       if (!provider) {
-        errEl.textContent = 'No injected Ethereum/Trust Wallet provider found. Open in Trust Wallet browser or install Trust Wallet extension.';
+        const msg = 'Trust Wallet browser provider not found on this page. Tap "Open in Trust Wallet" to open inside the Trust Wallet mobile app.';
+        errEl.textContent = msg;
         errEl.classList.remove('hidden');
-        showContractNotice('Trust Wallet provider not detected in this browser.', true);
+        showContractNotice(msg, true);
         return;
       }
 
@@ -839,7 +902,7 @@
         const chainHex = await provider.request({ method: 'eth_chainId' }).catch(() => '');
         const chainId = chainHex ? String(parseInt(chainHex, 16)) : '1';
         const native = await readNativeBalance(provider, address);
-        const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId || '1'})`;
+        const label = CHAINS[chainId] ? `Trust Wallet Mobile (${CHAINS[chainId]})` : `Trust Wallet Mobile (Chain ${chainId || '1'})`;
         setConnectedWallet(address, label, chainId, native, 'ethereum', walletState.contractTxHash);
         showContractNotice(`Connected Trust Wallet ${shortAddr(address)} on ${CHAINS[chainId] || 'Ethereum'}.`);
       } catch (err) {
@@ -882,7 +945,7 @@
           ? ` · ${walletState.native.toFixed(4)} ${walletState.chainId === '1' ? 'ETH' : 'native'}`
           : '';
         contractStatus.textContent = walletState.contractTxHash
-          ? `${walletState.network || 'Wallet'} · Contract Tx: ${shortHash(walletState.contractTxHash)}${balSuffix}`
+          ? `${walletState.network || 'Wallet'} · Tx: ${shortHash(walletState.contractTxHash)}${balSuffix}`
           : `${walletState.network || 'Wallet'} · Trust Wallet connected${balSuffix}`;
 
         const canWithdraw = walletState.networkId === 'ethereum' && /^0x[a-fA-F0-9]{40}$/.test(walletState.address || '');
@@ -897,7 +960,7 @@
         linkBtn.disabled = true;
         sendContractBtn.disabled = true;
         disconnectBtn.classList.add('hidden');
-        contractStatus.textContent = 'Contract session: awaiting Trust Wallet connection';
+        contractStatus.textContent = 'Terminal session: awaiting Mobile Trust Wallet connection';
 
         withdrawGate.classList.remove('hidden');
         withdrawAddr.value = '';
@@ -1318,6 +1381,7 @@
     $('copyEthTopBtn').onclick = copyAcceptedEth;
     $('copyEthAddress').onclick = copyAcceptedEth;
     $('gateConnectWalletBtn').onclick = connectTrustWalletFlow;
+    $('contractPreset').addEventListener('change', syncPresetFields);
 
     $('linkServerWalletBtn').onclick = async () => {
       const provider = getTrustWalletProvider();
@@ -1336,24 +1400,23 @@
       e.preventDefault();
       const provider = getTrustWalletProvider();
       if (!provider || !walletState.connected || !walletState.address) {
-        return showContractNotice('Connect Trust Wallet before sending a smart contract call.', true);
+        return showContractNotice('Connect Trust Wallet before sending a contract call.', true);
       }
       const to = $('contractAddress').value.trim();
       if (!/^0x[a-fA-F0-9]{40}$/.test(to)) {
         return showContractNotice('Enter a valid 0x contract address.', true);
       }
       try {
-        const dataHex = await encodeContractCalldata($('contractFnSig').value, $('contractCalldata').value);
+        const dataHex = await buildSimpleCalldata();
         const valueHex = ethToWeiHex($('contractValueEth').value);
-        const txParams = {
-          from: walletState.address,
-          to,
-          value: valueHex,
-          data: dataHex
-        };
         const txHash = await provider.request({
           method: 'eth_sendTransaction',
-          params: [txParams]
+          params: [{
+            from: walletState.address,
+            to,
+            value: valueHex,
+            data: dataHex
+          }]
         });
         setConnectedWallet(
           walletState.address,
@@ -1363,9 +1426,9 @@
           walletState.networkId,
           txHash
         );
-        showContractNotice(`Smart contract transaction sent: ${txHash}`);
+        showContractNotice(`Transaction sent via Trust Wallet: ${txHash}`);
       } catch (err) {
-        showContractNotice(err.message || 'Smart contract call failed.', true);
+        showContractNotice(err.message || 'Contract call failed.', true);
       }
     });
 
@@ -1602,6 +1665,8 @@
       location.href = '/dashboard/apps';
     });
 
+    updateTrustMobileLinks();
+    syncPresetFields();
     renderRangeTabs();
     openAccount().catch(() => {});
     refreshAll();
