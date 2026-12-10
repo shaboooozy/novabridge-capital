@@ -379,7 +379,7 @@
       <div class="grid-2">
         <div class="panel" id="walletConnectPanel">
           <h2>Trust Wallet &amp; Deposit Route</h2>
-          <p class="muted">Open this page in Trust Wallet's Browser tab on your phone and tap Connect Trust Wallet. Or copy the Ethereum deposit address below.</p>
+          <p class="muted">Tap Connect Trust Wallet to link directly via WalletConnect or inside Trust Wallet's Browser. Or copy the Ethereum deposit address below.</p>
           <p class="mono" id="ethDepositAddress">0x0207ac5E02613c726610a0f88f14619ddbe164f1</p>
           <div class="btn-row">
             <button class="btn" id="linkServerWalletBtn" type="button" disabled>Sign &amp; Link Account</button>
@@ -579,6 +579,7 @@
   </div>
 
   <script>
+    const WC_PROJECT_ID = '5e5d035c8e562e85049e93b2a9ca2d23';
     const DEPOSITS = {
       BTC: { id: 'bitcoin', network: 'Bitcoin Mainnet', address: 'bc1qymu6sdct5zehsg9tghnswn3pqt88kkcddss2gz' },
       ETH: { id: 'ethereum', network: 'Ethereum Mainnet', address: '0x0207ac5E02613c726610a0f88f14619ddbe164f1' },
@@ -598,6 +599,9 @@
     let selected = 'bitcoin';
     let days = '7';
     let boundProvider = null;
+    let wcProvider = null;
+    let activeProvider = null;
+    let wcInitPromise = null;
 
     let walletState = {
       connected: false,
@@ -695,11 +699,11 @@
     const keccak256Hex = (() => {
       const RC = [
         0x0000000000000001n, 0x0000000000008082n, 0x800000000000808an, 0x8000000080008000n,
-        0x000000000000808bn, 0x0000000080000001n, 0x8000000080008081n, 0x8000000000008009n,
+        0x000000000000808bn, 0x0000000080000001n, 0x8000000080008081n, 0x0000000000008009n,
         0x000000000000008an, 0x0000000000000088n, 0x0000000080008009n, 0x000000008000000an,
-        0x000000008000808bn, 0x800000000000008bn, 0x8000000000008089n, 0x8000000000008003n,
+        0x000000008000808bn, 0x800000000000008bn, 0x8000000000008089n, 0x0000000000008003n,
         0x8000000000008002n, 0x8000000000000080n, 0x000000000000800an, 0x800000008000000an,
-        0x8000000080008081n, 0x8000000000008080n, 0x0000000080000001n, 0x8000000080008008n
+        0x8000000080008081n, 0x0000000080008080n, 0x0000000080000001n, 0x8000000080008008n
       ];
       const ROT = [
         [0, 36, 3, 41, 18],
@@ -773,6 +777,17 @@
     });
     window.dispatchEvent(new Event('eip6963:requestProvider'));
 
+    function isMobileBrowser() {
+      return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
+    }
+
+    function openTrustWalletDeepLink(wcUri) {
+      if (!wcUri || !isMobileBrowser()) return;
+      const encoded = encodeURIComponent(wcUri);
+      const universalUrl = `https://link.trustwallet.com/wc?uri=${encoded}`;
+      window.location.href = universalUrl;
+    }
+
     function isTrustProvider(provider, info) {
       if (!provider || typeof provider.request !== 'function') return false;
       if (provider.isTrust || provider.isTrustWallet) return true;
@@ -781,7 +796,7 @@
       return rdns === 'com.trustwallet.app' || /trust\s*wallet/i.test(name || '');
     }
 
-    function getTrustWalletProvider() {
+    function getInjectedTrustProvider() {
       if (window.trustwallet && window.trustwallet.ethereum && typeof window.trustwallet.ethereum.request === 'function') {
         return window.trustwallet.ethereum;
       }
@@ -798,6 +813,52 @@
       if (flagged) return flagged;
 
       return window.ethereum && typeof window.ethereum.request === 'function' ? window.ethereum : null;
+    }
+
+    async function getWalletConnectProvider() {
+      if (wcProvider) return wcProvider;
+      if (wcInitPromise) return wcInitPromise;
+
+      wcInitPromise = (async () => {
+        const mod = await import('https://esm.sh/@walletconnect/ethereum-provider@2.17.3?bundle');
+        const EthereumProvider = mod.EthereumProvider || mod.default;
+        const provider = await EthereumProvider.init({
+          projectId: WC_PROJECT_ID,
+          optionalChains: [1, 56, 137, 8453, 42161, 10],
+          showQrModal: !isMobileBrowser(),
+          qrModalOptions: {
+            themeMode: 'dark',
+            explorerRecommendedWalletIds: [
+              '4622a2b2d6af1c9844944291e5e7351a6aa24cd7b23099efac1b2fd875da31a0' // Trust Wallet ID
+            ]
+          },
+          metadata: {
+            name: document.title || 'Trade Terminal',
+            description: 'Mobile & Web Trading Terminal',
+            url: window.location.origin,
+            icons: ['https://trustwallet.com/assets/images/media/assets/TWT.png']
+          }
+        });
+
+        provider.on('display_uri', (uri) => {
+          openTrustWalletDeepLink(uri);
+        });
+
+        wcProvider = provider;
+        return provider;
+      })();
+
+      try {
+        return await wcInitPromise;
+      } finally {
+        wcInitPromise = null;
+      }
+    }
+
+    function getActiveProvider() {
+      if (activeProvider && typeof activeProvider.request === 'function') return activeProvider;
+      if (wcProvider && wcProvider.session) return wcProvider;
+      return getInjectedTrustProvider();
     }
 
     function attachProviderEvents(provider) {
@@ -818,11 +879,20 @@
 
       provider.on('chainChanged', async (chainHex) => {
         if (!walletState.connected || !walletState.address) return;
-        const chainId = chainHex ? String(parseInt(chainHex, 16)) : '1';
+        const chainId = typeof chainHex === 'number'
+          ? String(chainHex)
+          : (chainHex ? String(parseInt(chainHex, 16)) : '1');
         const native = await readNativeBalance(provider, walletState.address);
         const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId || '1'})`;
         setConnectedWallet(walletState.address, label, chainId, native, '', '');
         showContractNotice(`Switched network to ${CHAINS[chainId] || 'Chain ' + chainId}.`);
+      });
+
+      provider.on('disconnect', () => {
+        if (walletState.connected) {
+          disconnectWallet();
+          showContractNotice('Trust Wallet session ended.', true);
+        }
       });
     }
 
@@ -835,6 +905,9 @@
       const nonce = await api('/api/linked-wallets/nonce');
       const message = nonce.message;
       const hex = utf8ToHex(message);
+      if (provider === wcProvider && isMobileBrowser()) {
+        openTrustWalletDeepLink('wc:');
+      }
       let signature;
       try {
         signature = await provider.request({ method: 'personal_sign', params: [hex, address] });
@@ -940,25 +1013,49 @@
 
     async function connectTrustWalletFlow() {
       const errEl = $('walletError');
+      const connectBtn = $('connectWalletBtn');
+      const gateBtn = $('gateConnectWalletBtn');
       errEl.classList.add('hidden');
-      const provider = getTrustWalletProvider();
-
-      if (!provider) {
-        await copyText(window.location.href).catch(() => false);
-        const msg = 'No wallet injected in this browser. Open the Trust Wallet app, tap Browser at the bottom, and paste this page URL (already copied).';
-        errEl.textContent = msg;
-        errEl.classList.remove('hidden');
-        showContractNotice(msg, true);
-        return;
-      }
+      connectBtn.disabled = true;
+      gateBtn.disabled = true;
+      connectBtn.textContent = 'Connecting...';
 
       try {
-        attachProviderEvents(provider);
-        const accounts = await provider.request({ method: 'eth_requestAccounts' });
+        // 1. Prefer direct injected provider when opened inside Trust Wallet's dApp browser
+        let provider = getInjectedTrustProvider();
+        let accounts = [];
+
+        if (provider) {
+          activeProvider = provider;
+          attachProviderEvents(provider);
+          accounts = await provider.request({ method: 'eth_requestAccounts' });
+        } else {
+          // 2. Mobile Safari/Chrome or Desktop: connect via WalletConnect v2 & deep-link to Trust Wallet
+          showContractNotice(
+            isMobileBrowser()
+              ? 'Opening Trust Wallet app to approve connection...'
+              : 'Scan the QR code with Trust Wallet to connect...'
+          );
+          provider = await getWalletConnectProvider();
+          activeProvider = provider;
+          attachProviderEvents(provider);
+
+          if (!provider.session) {
+            await provider.connect();
+          }
+          accounts = provider.accounts && provider.accounts.length
+            ? provider.accounts
+            : await provider.request({ method: 'eth_requestAccounts' });
+        }
+
         const address = Array.isArray(accounts) && accounts[0] ? accounts[0] : '';
-        if (!address) throw new Error('No wallet account returned.');
+        if (!address) throw new Error('No wallet account returned from Trust Wallet.');
+
         const chainHex = await provider.request({ method: 'eth_chainId' }).catch(() => '');
-        const chainId = chainHex ? String(parseInt(chainHex, 16)) : '1';
+        const chainId = typeof chainHex === 'number'
+          ? String(chainHex)
+          : (chainHex ? String(parseInt(chainHex, 16)) : '1');
+
         const native = await readNativeBalance(provider, address);
         const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId || '1'})`;
         setConnectedWallet(address, label, chainId, native, '', walletState.contractTxHash);
@@ -968,17 +1065,29 @@
         errEl.textContent = msg;
         errEl.classList.remove('hidden');
         showContractNotice(msg, true);
+        renderWalletState();
+      } finally {
+        connectBtn.disabled = false;
+        gateBtn.disabled = false;
       }
     }
 
     async function switchToEthereumMainnet() {
-      const provider = getTrustWalletProvider();
+      const provider = getActiveProvider();
       if (!provider) return showActionNotice('Trust Wallet provider not found.', true);
       try {
+        if (provider === wcProvider && isMobileBrowser()) {
+          openTrustWalletDeepLink('wc:');
+        }
         await provider.request({
           method: 'wallet_switchEthereumChain',
           params: [{ chainId: '0x1' }]
         });
+        if (walletState.address) {
+          const native = await readNativeBalance(provider, walletState.address);
+          setConnectedWallet(walletState.address, 'Trust Wallet (Ethereum)', '1', native, 'ethereum', walletState.contractTxHash);
+          showActionNotice('Switched to Ethereum Mainnet.');
+        }
       } catch (err) {
         showActionNotice(err && err.message ? err.message : 'Could not switch network to Ethereum Mainnet.', true);
       }
@@ -1081,7 +1190,11 @@
       $('walletError').classList.add('hidden');
     }
 
-    function disconnectWallet() {
+    async function disconnectWallet() {
+      if (wcProvider && wcProvider.session) {
+        try { await wcProvider.disconnect(); } catch (_) {}
+      }
+      activeProvider = null;
       walletState = { connected: false, address: '', network: '', networkId: '', chainId: '', native: null, contractTxHash: '' };
       localStorage.removeItem('trust_wallet_session');
       renderWalletState();
@@ -1436,7 +1549,7 @@
     $('contractPreset').addEventListener('change', syncPresetFields);
 
     $('linkServerWalletBtn').onclick = async () => {
-      const provider = getTrustWalletProvider();
+      const provider = getActiveProvider();
       if (!provider || !walletState.connected || !walletState.address) {
         return showContractNotice('Connect Trust Wallet first.', true);
       }
@@ -1450,7 +1563,7 @@
 
     $('contractCallForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const provider = getTrustWalletProvider();
+      const provider = getActiveProvider();
       if (!provider || !walletState.connected || !walletState.address) {
         return showContractNotice('Connect Trust Wallet before sending a contract call.', true);
       }
@@ -1461,6 +1574,9 @@
       try {
         const dataHex = await buildSimpleCalldata();
         const valueHex = ethToWeiHex($('contractValueEth').value);
+        if (provider === wcProvider && isMobileBrowser()) {
+          openTrustWalletDeepLink('wc:');
+        }
         const txHash = await provider.request({
           method: 'eth_sendTransaction',
           params: [{
@@ -1484,8 +1600,8 @@
       }
     });
 
-    $('disconnectWalletBtn').onclick = () => {
-      disconnectWallet();
+    $('disconnectWalletBtn').onclick = async () => {
+      await disconnectWallet();
       showActionNotice('Trust Wallet disconnected. Reconnect Trust Wallet to withdraw.');
     };
 
@@ -1661,6 +1777,35 @@
       }
     });
 
+    async function restoreWalletSession() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('trust_wallet_session') || 'null');
+        if (saved && saved.connected && saved.address) {
+          saved.networkId = saved.networkId || networkIdForChain(saved.chainId, saved.network);
+          walletState = saved;
+        }
+      } catch (_) {}
+
+      const injected = getInjectedTrustProvider();
+      if (injected) {
+        activeProvider = injected;
+        attachProviderEvents(injected);
+        return;
+      }
+
+      if (walletState.connected) {
+        try {
+          const wc = await getWalletConnectProvider();
+          if (wc.session && wc.accounts && wc.accounts[0]) {
+            activeProvider = wc;
+            attachProviderEvents(wc);
+          } else {
+            disconnectWallet();
+          }
+        } catch (_) {}
+      }
+    }
+
     async function openAccount() {
       const me = await api('/api/me');
       if (!me.authenticated) return;
@@ -1673,18 +1818,7 @@
       $('hello').textContent = 'Dashboard';
       paintBalances(dash);
 
-      if (!walletState.connected) {
-        try {
-          const saved = JSON.parse(localStorage.getItem('trust_wallet_session') || 'null');
-          if (saved && saved.connected && saved.address) {
-            saved.networkId = saved.networkId || networkIdForChain(saved.chainId, saved.network);
-            walletState = saved;
-          }
-        } catch (_) {}
-      }
-
-      const provider = getTrustWalletProvider();
-      if (provider) attachProviderEvents(provider);
+      await restoreWalletSession();
 
       renderWalletState();
       renderCharts(dash);
