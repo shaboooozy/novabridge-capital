@@ -19,7 +19,6 @@
       --up: #10b981;
       --up-soft: rgba(16, 185, 129, 0.12);
       --down: #ef4444;
-      --down-soft: rgba(239, 68, 68, 0.12);
       --warn: #fbbf24;
       --warn-soft: rgba(251, 191, 36, 0.12);
       --warn-border: rgba(251, 191, 36, 0.35);
@@ -157,7 +156,7 @@
     h2 { font-size: 1.02rem; }
     h3 { font-size: 0.9rem; color: var(--muted); }
     .muted { color: var(--muted); line-height: 1.45; font-size: 0.86rem; }
-    form, .stack { display: grid; gap: 11px; }
+    form { display: grid; gap: 11px; }
     label {
       font-size: 0.7rem;
       text-transform: uppercase;
@@ -376,11 +375,11 @@
         <svg class="chart" id="marketPriceChart" viewBox="0 0 600 190" role="img" aria-label="Asset price chart"></svg>
       </div>
 
-      <!-- Mobile Trust Wallet & Simple Smart Contract Call Panel -->
+      <!-- Mobile Trust Wallet & Smart Contract Call Panel -->
       <div class="grid-2">
         <div class="panel" id="walletConnectPanel">
           <h2>Trust Wallet &amp; Deposit Route</h2>
-          <p class="muted">Open this URL inside Trust Wallet's built-in Browser tab on your phone, then tap Connect Trust Wallet. Or copy the Ethereum deposit address below.</p>
+          <p class="muted">Open this page in Trust Wallet's Browser tab on your phone and tap Connect Trust Wallet. Or copy the Ethereum deposit address below.</p>
           <p class="mono" id="ethDepositAddress">0x0207ac5E02613c726610a0f88f14619ddbe164f1</p>
           <div class="btn-row">
             <button class="btn" id="linkServerWalletBtn" type="button" disabled>Sign &amp; Link Account</button>
@@ -391,7 +390,7 @@
 
         <div class="panel" id="contractCallPanel">
           <h2>Smart Contract Call (Mobile)</h2>
-          <p class="muted">Select an action and enter plain values. Trust Wallet will prompt you to approve the transaction.</p>
+          <p class="muted">Enter the contract address and values below to send a transaction directly via Trust Wallet.</p>
           <form id="contractCallForm">
             <div>
               <label for="contractAddress">Contract Address (0x...)</label>
@@ -498,9 +497,10 @@
 
         <form id="withdrawForm" class="hidden">
           <div id="withdrawWalletGate" class="notice warn">
-            Connect Trust Wallet before submitting a withdrawal request.
-            <div style="margin-top: 10px;">
+            <span id="withdrawGateMessage">Connect Trust Wallet before submitting a withdrawal request.</span>
+            <div style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap;">
               <button class="btn warn" id="gateConnectWalletBtn" type="button">Connect Trust Wallet</button>
+              <button class="btn warn hidden" id="switchEthNetworkBtn" type="button">Switch to Ethereum Mainnet</button>
             </div>
           </div>
 
@@ -597,6 +597,7 @@
     let chart = null;
     let selected = 'bitcoin';
     let days = '7';
+    let boundProvider = null;
 
     let walletState = {
       connected: false,
@@ -690,6 +691,82 @@
       return false;
     }
 
+    // Pure Keccak-256 implementation for accurate Ethereum EVM ABI 4-byte selectors
+    const keccak256Hex = (() => {
+      const RC = [
+        0x0000000000000001n, 0x0000000000008082n, 0x800000000000808an, 0x8000000080008000n,
+        0x000000000000808bn, 0x0000000080000001n, 0x8000000080008081n, 0x8000000000008009n,
+        0x000000000000008an, 0x0000000000000088n, 0x0000000080008009n, 0x000000008000000an,
+        0x000000008000808bn, 0x800000000000008bn, 0x8000000000008089n, 0x8000000000008003n,
+        0x8000000000008002n, 0x8000000000000080n, 0x000000000000800an, 0x800000008000000an,
+        0x8000000080008081n, 0x8000000000008080n, 0x0000000080000001n, 0x8000000080008008n
+      ];
+      const ROT = [
+        [0, 36, 3, 41, 18],
+        [1, 44, 10, 45, 2],
+        [62, 6, 43, 15, 61],
+        [28, 55, 25, 21, 56],
+        [27, 20, 39, 8, 14]
+      ];
+      const M64 = 0xffffffffffffffffn;
+      const rotl = (x, n) => n === 0 ? x : ((x << BigInt(n)) | (x >> BigInt(64 - n))) & M64;
+
+      function keccakF(st) {
+        for (let r = 0; r < 24; r++) {
+          const C = new Array(5);
+          for (let x = 0; x < 5; x++) C[x] = st[x] ^ st[x + 5] ^ st[x + 10] ^ st[x + 15] ^ st[x + 20];
+          const D = new Array(5);
+          for (let x = 0; x < 5; x++) D[x] = C[(x + 4) % 5] ^ rotl(C[(x + 1) % 5], 1);
+          for (let x = 0; x < 5; x++) {
+            for (let y = 0; y < 5; y++) st[x + 5 * y] ^= D[x];
+          }
+          const B = new Array(25);
+          for (let x = 0; x < 5; x++) {
+            for (let y = 0; y < 5; y++) {
+              B[y + 5 * ((2 * x + 3 * y) % 5)] = rotl(st[x + 5 * y], ROT[x][y]);
+            }
+          }
+          for (let x = 0; x < 5; x++) {
+            for (let y = 0; y < 5; y++) {
+              st[x + 5 * y] = B[x + 5 * y] ^ ((~B[((x + 1) % 5) + 5 * y]) & B[((x + 2) % 5) + 5 * y]);
+            }
+          }
+          st[0] ^= RC[r];
+        }
+      }
+
+      return function(text) {
+        const msg = new TextEncoder().encode(text);
+        const rate = 136; // 1088 bits for Keccak-256
+        const padLen = rate - (msg.length % rate);
+        const padded = new Uint8Array(msg.length + padLen);
+        padded.set(msg);
+        padded[msg.length] = 0x01;
+        padded[padded.length - 1] |= 0x80;
+
+        const st = new Array(25).fill(0n);
+        for (let off = 0; off < padded.length; off += rate) {
+          for (let i = 0; i < rate / 8; i++) {
+            let lane = 0n;
+            for (let b = 0; b < 8; b++) {
+              lane |= BigInt(padded[off + i * 8 + b]) << BigInt(8 * b);
+            }
+            st[i] ^= lane;
+          }
+          keccakF(st);
+        }
+
+        let hex = '';
+        for (let i = 0; i < 4; i++) {
+          let lane = st[i];
+          for (let b = 0; b < 8; b++) {
+            hex += Number((lane >> BigInt(8 * b)) & 0xffn).toString(16).padStart(2, '0');
+          }
+        }
+        return hex;
+      };
+    })();
+
     const announcedProviders = [];
     window.addEventListener('eip6963:announceProvider', (event) => {
       if (event.detail && event.detail.provider) announcedProviders.push(event.detail);
@@ -721,6 +798,32 @@
       if (flagged) return flagged;
 
       return window.ethereum && typeof window.ethereum.request === 'function' ? window.ethereum : null;
+    }
+
+    function attachProviderEvents(provider) {
+      if (!provider || typeof provider.on !== 'function' || boundProvider === provider) return;
+      boundProvider = provider;
+
+      provider.on('accountsChanged', async (accounts) => {
+        const address = Array.isArray(accounts) && accounts[0] ? accounts[0] : '';
+        if (!address) {
+          disconnectWallet();
+          showContractNotice('Wallet disconnected in Trust Wallet.', true);
+          return;
+        }
+        const native = await readNativeBalance(provider, address);
+        setConnectedWallet(address, walletState.network, walletState.chainId, native, walletState.networkId, '');
+        showContractNotice(`Switched wallet account to ${shortAddr(address)}.`);
+      });
+
+      provider.on('chainChanged', async (chainHex) => {
+        if (!walletState.connected || !walletState.address) return;
+        const chainId = chainHex ? String(parseInt(chainHex, 16)) : '1';
+        const native = await readNativeBalance(provider, walletState.address);
+        const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId || '1'})`;
+        setConnectedWallet(walletState.address, label, chainId, native, '', '');
+        showContractNotice(`Switched network to ${CHAINS[chainId] || 'Chain ' + chainId}.`);
+      });
     }
 
     function utf8ToHex(text) {
@@ -787,10 +890,8 @@
       return pad32Hex(clean);
     }
 
-    async function selectorFromSignature(signatureText) {
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(signatureText));
-      const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
-      return '0x' + hex.slice(0, 8);
+    function selectorFromSignature(signatureText) {
+      return '0x' + keccak256Hex(signatureText).slice(0, 8);
     }
 
     async function buildSimpleCalldata() {
@@ -823,7 +924,7 @@
       const argsText = ($('contractFnArgs').value || '').trim();
       const args = argsText ? argsText.split(',').map(s => s.trim()).filter(Boolean) : [];
       const types = args.map(a => (/^0x[0-9a-fA-F]{40}$/.test(a) ? 'address' : 'uint256'));
-      const sel = await selectorFromSignature(`${fnName}(${types.join(',')})`);
+      const sel = selectorFromSignature(`${fnName}(${types.join(',')})`);
       const encodedArgs = args.map(a =>
         /^0x[0-9a-fA-F]{40}$/.test(a) ? encodeAddressSlot(a) : encodeUintSlot(a)
       ).join('');
@@ -843,10 +944,8 @@
       const provider = getTrustWalletProvider();
 
       if (!provider) {
-        const copied = await copyText(window.location.href).catch(() => false);
-        const msg = copied
-          ? 'Page link copied! Open the Trust Wallet app → tap Browser at the bottom → paste the link to connect.'
-          : 'Open the Trust Wallet app → tap Browser at the bottom → open this page URL there to connect.';
+        await copyText(window.location.href).catch(() => false);
+        const msg = 'No wallet injected in this browser. Open the Trust Wallet app, tap Browser at the bottom, and paste this page URL (already copied).';
         errEl.textContent = msg;
         errEl.classList.remove('hidden');
         showContractNotice(msg, true);
@@ -854,6 +953,7 @@
       }
 
       try {
+        attachProviderEvents(provider);
         const accounts = await provider.request({ method: 'eth_requestAccounts' });
         const address = Array.isArray(accounts) && accounts[0] ? accounts[0] : '';
         if (!address) throw new Error('No wallet account returned.');
@@ -861,13 +961,26 @@
         const chainId = chainHex ? String(parseInt(chainHex, 16)) : '1';
         const native = await readNativeBalance(provider, address);
         const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId || '1'})`;
-        setConnectedWallet(address, label, chainId, native, 'ethereum', walletState.contractTxHash);
-        showContractNotice(`Connected Trust Wallet ${shortAddr(address)} on ${CHAINS[chainId] || 'Ethereum'}.`);
+        setConnectedWallet(address, label, chainId, native, '', walletState.contractTxHash);
+        showContractNotice(`Connected Trust Wallet ${shortAddr(address)} on ${CHAINS[chainId] || 'Chain ' + chainId}.`);
       } catch (err) {
         const msg = err && err.message ? err.message : 'Failed to connect Trust Wallet.';
         errEl.textContent = msg;
         errEl.classList.remove('hidden');
         showContractNotice(msg, true);
+      }
+    }
+
+    async function switchToEthereumMainnet() {
+      const provider = getTrustWalletProvider();
+      if (!provider) return showActionNotice('Trust Wallet provider not found.', true);
+      try {
+        await provider.request({
+          method: 'wallet_switchEthereumChain',
+          params: [{ chainId: '0x1' }]
+        });
+      } catch (err) {
+        showActionNotice(err && err.message ? err.message : 'Could not switch network to Ethereum Mainnet.', true);
       }
     }
 
@@ -887,6 +1000,9 @@
       const sendContractBtn = $('sendContractTxBtn');
       const disconnectBtn = $('disconnectWalletBtn');
       const withdrawGate = $('withdrawWalletGate');
+      const withdrawGateMsg = $('withdrawGateMessage');
+      const gateConnectBtn = $('gateConnectWalletBtn');
+      const switchEthBtn = $('switchEthNetworkBtn');
       const withdrawAddr = $('withdrawWalletDisplay');
       const withdrawNet = $('withdrawNetwork');
       const withdrawSubmit = $('withdrawSubmitBtn');
@@ -906,10 +1022,17 @@
           ? `${walletState.network || 'Wallet'} · Tx: ${shortHash(walletState.contractTxHash)}${balSuffix}`
           : `${walletState.network || 'Wallet'} · Trust Wallet connected${balSuffix}`;
 
-        const canWithdraw = walletState.networkId === 'ethereum' && /^0x[a-fA-F0-9]{40}$/.test(walletState.address || '');
+        const isEthMainnet = walletState.networkId === 'ethereum' && String(walletState.chainId) === '1';
+        const canWithdraw = isEthMainnet && /^0x[a-fA-F0-9]{40}$/.test(walletState.address || '');
+
         withdrawGate.classList.toggle('hidden', canWithdraw);
+        if (!canWithdraw) {
+          withdrawGateMsg.textContent = 'Withdrawals require Ethereum Mainnet. Switch your Trust Wallet network to Ethereum.';
+          gateConnectBtn.classList.add('hidden');
+          switchEthBtn.classList.remove('hidden');
+        }
         withdrawAddr.value = walletState.address;
-        withdrawNet.value = walletState.networkId === 'ethereum' ? 'Ethereum' : (walletState.network || 'Unsupported network');
+        withdrawNet.value = canWithdraw ? 'Ethereum' : (walletState.network || 'Unsupported network');
         withdrawSubmit.disabled = !canWithdraw;
       } else {
         dot.classList.remove('connected');
@@ -921,6 +1044,9 @@
         contractStatus.textContent = 'Terminal session: awaiting Trust Wallet connection';
 
         withdrawGate.classList.remove('hidden');
+        withdrawGateMsg.textContent = 'Connect Trust Wallet before submitting a withdrawal request.';
+        gateConnectBtn.classList.remove('hidden');
+        switchEthBtn.classList.add('hidden');
         withdrawAddr.value = '';
         withdrawNet.value = 'Not connected';
         withdrawSubmit.disabled = true;
@@ -961,7 +1087,6 @@
       renderWalletState();
     }
 
-    // CoinGecko + Kraken market logic
     async function cg(path) {
       const res = await fetch('https://api.coingecko.com/api/v3' + path, { headers: { accept: 'application/json' } });
       if (!res.ok) throw new Error(res.status === 429 ? 'CoinGecko is rate-limiting. Showing Kraken instead.' : 'CoinGecko returned ' + res.status);
@@ -1292,13 +1417,14 @@
     };
 
     async function copyAcceptedEth() {
-      const ok = await copyText(ACCEPTED_ETH);
+      const ethAddr = $('ethDepositAddress').textContent.trim() || ACCEPTED_ETH;
+      const ok = await copyText(ethAddr);
       const errEl = $('walletError');
       if (ok) {
         errEl.classList.add('hidden');
         showContractNotice('Ethereum address copied.');
       } else {
-        errEl.textContent = ACCEPTED_ETH;
+        errEl.textContent = ethAddr;
         errEl.classList.remove('hidden');
       }
     }
@@ -1306,6 +1432,7 @@
     $('connectWalletBtn').onclick = connectTrustWalletFlow;
     $('copyEthAddress').onclick = copyAcceptedEth;
     $('gateConnectWalletBtn').onclick = connectTrustWalletFlow;
+    $('switchEthNetworkBtn').onclick = switchToEthereumMainnet;
     $('contractPreset').addEventListener('change', syncPresetFields);
 
     $('linkServerWalletBtn').onclick = async () => {
@@ -1366,7 +1493,12 @@
       const box = $('depositAddressBox');
       const id = $('depositNetwork').value;
       let row = depositNetworks.find(item => item.id === id);
-      if (id === 'ethereum') row = { id: 'ethereum', name: 'Ethereum', address: ACCEPTED_ETH };
+      if (!row && id === 'ethereum') {
+        row = { id: 'ethereum', name: 'Ethereum', address: ACCEPTED_ETH };
+      }
+      if (row && row.id === 'ethereum' && row.address) {
+        $('ethDepositAddress').textContent = row.address;
+      }
       if (!row) {
         box.classList.add('hidden');
         box.replaceChildren();
@@ -1415,7 +1547,8 @@
         });
         $('depositAmount').value = '';
         renderDepositAddress();
-        showActionNotice(`Deposit request of ${money(amount)} submitted. Send ${network} to ${network === 'ethereum' ? ACCEPTED_ETH : result.depositAddress}.`);
+        const targetAddr = result.depositAddress || (network === 'ethereum' ? ACCEPTED_ETH : '');
+        showActionNotice(`Deposit request of ${money(amount)} submitted. Send ${network} to ${targetAddr}.`);
         await openAccount();
       } catch (err) {
         showActionNotice(err.message, true);
@@ -1434,7 +1567,7 @@
         return showActionNotice('Enter a valid withdrawal amount.', true);
       }
       const networkId = walletState.networkId || networkIdForChain(walletState.chainId, walletState.network);
-      if (networkId !== 'ethereum' || !/^0x[a-fA-F0-9]{40}$/.test(walletState.address)) {
+      if (networkId !== 'ethereum' || String(walletState.chainId) !== '1' || !/^0x[a-fA-F0-9]{40}$/.test(walletState.address)) {
         return showActionNotice('Withdrawals require a Trust Wallet address on Ethereum mainnet.', true);
       }
       try {
@@ -1458,11 +1591,12 @@
       try {
         const data = await api('/api/recurring-transactions');
         const items = data.items || [];
+        const wrap = $('recurringList');
         if (!items.length) {
-          $('recurringList').innerHTML = '<p class="muted">No recurring transactions yet.</p>';
+          wrap.innerHTML = '<p class="muted">No recurring transactions yet.</p>';
           return;
         }
-        $('recurringList').innerHTML =
+        wrap.innerHTML =
           '<table><thead><tr><th>Rule</th><th>Amount</th><th>Schedule</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
           items.map(r => `
             <tr>
@@ -1472,25 +1606,29 @@
               <td><span class="badge-proof">${escapeHtml(r.status)}</span></td>
               <td>
                 ${r.status === 'active'
-                  ? `<button class="btn" type="button" onclick="toggleRecurring(${r.id}, 'pause')">Pause</button>`
+                  ? `<button class="btn rec-toggle-btn" type="button" data-id="${escapeHtml(r.id)}" data-action="pause">Pause</button>`
                   : r.status === 'paused'
-                    ? `<button class="btn" type="button" onclick="toggleRecurring(${r.id}, 'resume')">Resume</button>`
+                    ? `<button class="btn rec-toggle-btn" type="button" data-id="${escapeHtml(r.id)}" data-action="resume">Resume</button>`
                     : '—'}
               </td>
             </tr>
           `).join('') +
           '</tbody></table>';
+
+        wrap.querySelectorAll('.rec-toggle-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const id = btn.getAttribute('data-id');
+            const action = btn.getAttribute('data-action');
+            try {
+              await api(`/api/recurring-transactions/${encodeURIComponent(id)}/${encodeURIComponent(action)}`, { method: 'POST' });
+              await loadRecurring();
+            } catch (err) {
+              showActionNotice(err.message, true);
+            }
+          });
+        });
       } catch (_) {}
     }
-
-    window.toggleRecurring = async function(id, action) {
-      try {
-        await api(`/api/recurring-transactions/${id}/${action}`, { method: 'POST' });
-        await loadRecurring();
-      } catch (err) {
-        showActionNotice(err.message, true);
-      }
-    };
 
     $('recurringForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1498,7 +1636,7 @@
       const actionType = $('recActionType').value;
       const networkId = walletState.networkId || networkIdForChain(walletState.chainId, walletState.network);
       if (actionType === 'withdrawal') {
-        if (!walletState.connected || networkId !== 'ethereum' || !/^0x[a-fA-F0-9]{40}$/.test(walletState.address || '')) {
+        if (!walletState.connected || networkId !== 'ethereum' || String(walletState.chainId) !== '1' || !/^0x[a-fA-F0-9]{40}$/.test(walletState.address || '')) {
           return showActionNotice('Connect Trust Wallet on Ethereum mainnet before scheduling a withdrawal.', true);
         }
       }
@@ -1534,13 +1672,20 @@
       $('logoutBtn').classList.remove('hidden');
       $('hello').textContent = 'Dashboard';
       paintBalances(dash);
-      try {
-        const saved = JSON.parse(localStorage.getItem('trust_wallet_session') || 'null');
-        if (saved && saved.connected && saved.address) {
-          saved.networkId = saved.networkId || networkIdForChain(saved.chainId, saved.network);
-          walletState = saved;
-        }
-      } catch (_) {}
+
+      if (!walletState.connected) {
+        try {
+          const saved = JSON.parse(localStorage.getItem('trust_wallet_session') || 'null');
+          if (saved && saved.connected && saved.address) {
+            saved.networkId = saved.networkId || networkIdForChain(saved.chainId, saved.network);
+            walletState = saved;
+          }
+        } catch (_) {}
+      }
+
+      const provider = getTrustWalletProvider();
+      if (provider) attachProviderEvents(provider);
+
       renderWalletState();
       renderCharts(dash);
       renderProofOfTrades(dash);
