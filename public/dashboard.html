@@ -1032,7 +1032,11 @@
       const list = [];
       if (window.ethereum) list.push(window.ethereum);
       if (window.ethereum && Array.isArray(window.ethereum.providers)) list.push(...window.ethereum.providers);
-      return list.find(provider => isTrustProvider(provider)) || null;
+      const flagged = list.find(provider => isTrustProvider(provider));
+      if (flagged) return flagged;
+      // Trust Wallet's iPhone browser injects window.ethereum and often does not set isTrust.
+      if (isMobileBrowser() && window.ethereum && typeof window.ethereum.request === 'function') return window.ethereum;
+      return null;
     }
 
     function getTrustWalletProvider() {
@@ -1195,56 +1199,41 @@
       return trimmed.toLowerCase();
     }
 
+    async function waitForTrustProvider() {
+      const started = Date.now();
+      while (Date.now() - started < 1200) {
+        window.dispatchEvent(new Event('eip6963:requestProvider'));
+        const provider = getInjectedTrustProvider();
+        if (provider) return provider;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      return null;
+    }
+
     async function connectTrustWalletFlow() {
-      const errEl = $('walletError');
       const connectBtn = $('connectWalletBtn');
-      if (errEl) errEl.classList.add('hidden');
       if (connectBtn) {
         connectBtn.disabled = true;
         connectBtn.textContent = 'Connecting...';
       }
       try {
-        let provider = getInjectedTrustProvider();
-        let accounts = [];
-        if (provider) {
-          try {
-            activeProvider = provider;
-            bindProviderEvents(provider);
-            accounts = await provider.request({ method: 'eth_requestAccounts' });
-          } catch (err) {
-            provider = null;
-            accounts = [];
-            activeProvider = null;
-          }
-        }
+        const provider = await waitForTrustProvider();
         if (!provider) {
-          showContractNotice(isMobileBrowser()
-            ? 'Choose Trust Wallet and approve the connection. This page updates when you come back.'
-            : 'Scan the code with Trust Wallet, or choose Trust Wallet in the list.');
-          provider = await getWalletConnectProvider();
-          activeProvider = provider;
-          bindProviderEvents(provider);
-          if (!provider.session) await provider.connect();
-          accounts = provider.accounts && provider.accounts.length
-            ? provider.accounts
-            : await provider.request({ method: 'eth_requestAccounts' });
+          throw new Error('Trust Wallet was not detected. Open this page in the Trust Wallet app, then tap Connect.');
         }
+        activeProvider = provider;
+        bindProviderEvents(provider);
+        const accounts = await provider.request({ method: 'eth_requestAccounts' });
         const address = Array.isArray(accounts) && accounts[0] ? accounts[0] : '';
-        if (!address) throw new Error('Trust Wallet did not return an account. Approve the request in the app, then tap Connect again.');
-        const chainHex = await provider.request({ method: 'eth_chainId' }).catch(() => '');
-        const chainId = typeof chainHex === 'number'
-          ? String(chainHex)
-          : (chainHex ? String(parseInt(chainHex, 16)) : '1');
+        if (!address) throw new Error('No account returned by Trust Wallet.');
+        const chainHex = await provider.request({ method: 'eth_chainId' }).catch(() => '0x1');
+        const chainId = String(parseInt(chainHex, 16) || 1);
         const native = await readNativeBalance(provider, address);
-        const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId || '1'})`;
+        const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId})`;
         setConnectedWallet(address, label, chainId, native, networkIdForChain(chainId, label), walletState.contractTxHash, true);
-        showContractNotice(`Connected ${shortAddr(address)} on ${CHAINS[chainId] || 'Chain ' + chainId}.`);
+        showContractNotice('Connected ' + shortAddr(address) + ' on ' + (CHAINS[chainId] || 'Chain ' + chainId) + '.');
       } catch (err) {
         const msg = err && err.message ? err.message : 'Trust Wallet did not connect.';
-        if (errEl) {
-          errEl.textContent = msg;
-          errEl.classList.remove('hidden');
-        }
         showContractNotice(msg, true);
         renderWalletState();
         const status = $('contractStatus');
@@ -2024,18 +2013,6 @@ if (linkServerWalletBtn) linkServerWalletBtn.onclick = async () => {
           }
         } catch (_) {}
       }
-      try {
-        const wc = await getWalletConnectProvider();
-        if (wc.session && wc.accounts && wc.accounts[0]) {
-          activeProvider = wc;
-          bindProviderEvents(wc);
-          const address = wc.accounts[0];
-          const chainId = String(wc.chainId || 1);
-          const native = await readNativeBalance(wc, address);
-          const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : 'Trust Wallet (Ethereum)';
-          setConnectedWallet(address, label, chainId, native, networkIdForChain(chainId, label), walletState.contractTxHash, true);
-        }
-      } catch (_) {}
     }
 
     document.addEventListener('visibilitychange', () => {
