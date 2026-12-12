@@ -422,7 +422,7 @@
         <div class="panel-header">
           <div>
             <h1 id="hello">Portfolio</h1>
-            <p class="muted" id="contractStatus">Contract session: awaiting Trust Wallet connection</p>
+            <p class="muted" id="contractStatus">Wallet not connected</p>
           </div>
           <div class="actions">
             <span class="wallet-pill" id="walletBadge">
@@ -468,7 +468,7 @@
         <div class="panel-header">
           <div>
             <h2>Live Trading Session (Buy / Sell)</h2>
-            <p class="muted">Execute live market or limit buy/sell orders against active market quotes.</p>
+            <p class="muted">Buy orders use credited available balance. A buy is rejected when an admin has not credited enough cash.</p>
           </div>
           <div class="tabs">
             <button class="tab buy-tab active" id="tabBuy" type="button">Buy</button>
@@ -563,32 +563,6 @@
           </div>
           <p class="notice error hidden" id="walletError"></p>
         </div>
-
-        <div class="panel" id="contractCallPanel">
-          <h2>Smart Contract Call (eth_sendTransaction)</h2>
-          <p class="muted">Send a contract transaction from connected Trust Wallet using ABI-encoded hex calldata (0x...).</p>
-          <form id="contractCallForm">
-            <div>
-              <label for="contractAddress">Contract Address (To)</label>
-              <input id="contractAddress" class="mono" placeholder="0x..." required>
-            </div>
-            <div class="grid-2">
-              <div>
-                <label for="contractValueEth">ETH Value</label>
-                <input id="contractValueEth" type="number" step="any" min="0" value="0">
-              </div>
-              <div>
-                <label for="contractFnSig">Function Label / Note (Optional)</label>
-                <input id="contractFnSig" class="mono" placeholder="e.g. deposit(uint256)">
-              </div>
-            </div>
-            <div>
-              <label for="contractCalldata">Encoded Calldata Hex (0x...)</label>
-              <textarea id="contractCalldata" class="mono" placeholder="0x... (ABI-encoded hex calldata; leave blank or 0x for plain ETH transfer)"></textarea>
-            </div>
-            <button class="btn primary" id="sendContractTxBtn" type="submit" disabled>Send Smart Contract Call</button>
-          </form>
-        </div>
       </div>
 
       <!-- Charts -->
@@ -643,13 +617,6 @@
         </form>
 
         <form id="withdrawForm" class="hidden">
-          <div id="withdrawWalletGate" class="notice warn">
-            Connect Trust Wallet before submitting a withdrawal request.
-            <div style="margin-top: 10px;">
-              <button class="btn warn" id="gateConnectWalletBtn" type="button">Connect Trust Wallet</button>
-            </div>
-          </div>
-
           <div class="grid-2">
             <div>
               <label for="withdrawAmount">Withdrawal Amount (USD)</label>
@@ -657,14 +624,21 @@
             </div>
             <div>
               <label for="withdrawNetwork">Network</label>
-              <input id="withdrawNetwork" readonly value="Not connected">
+              <select id="withdrawNetwork">
+                <option value="ethereum">Ethereum</option>
+                <option value="bitcoin">Bitcoin</option>
+                <option value="solana">Solana</option>
+                <option value="xrp">XRP</option>
+                <option value="stellar">Stellar</option>
+                <option value="zcash">Zcash</option>
+              </select>
             </div>
           </div>
           <div>
-            <label for="withdrawWalletDisplay">Connected Trust Wallet Address</label>
-            <input id="withdrawWalletDisplay" readonly placeholder="Connect Trust Wallet to populate address" required>
+            <label for="withdrawWalletDisplay">Wallet address</label>
+            <input id="withdrawWalletDisplay" placeholder="Paste the address that should receive this withdrawal" required>
           </div>
-          <button class="btn primary" id="withdrawSubmitBtn" type="submit" disabled>Request Withdrawal</button>
+          <button class="btn primary" id="withdrawSubmitBtn" type="submit">Request Withdrawal</button>
         </form>
 
         <p class="notice hidden" id="actionNotice" aria-live="polite"></p>
@@ -678,29 +652,32 @@
       </div>
 
       <div class="panel">
-        <h2>Automatic Recurring Transactions</h2>
-        <p class="muted">Schedule recurring allocations or withdrawals that run automatically on the backend scheduler.</p>
+        <h2>Bot Trading</h2>
+        <p class="muted">Start a bot only when credited cash covers the trading capital. Minimum capital is $100. The bot keeps running on that schedule while the balance stays at or above that amount.</p>
         <form id="recurringForm">
           <div class="grid-2">
             <div>
-              <label for="recLabel">Label</label>
-              <input id="recLabel" placeholder="Weekly DCA allocation" required>
+              <label for="recLabel">Bot name</label>
+              <input id="recLabel" placeholder="BTC bot" required>
             </div>
             <div>
-              <label for="recAmount">Amount (USD)</label>
-              <input id="recAmount" type="number" min="10" step="0.01" placeholder="50.00" required>
+              <label for="recAmount">Trading capital (USD)</label>
+              <input id="recAmount" type="number" min="100" step="0.01" placeholder="100.00" required>
             </div>
           </div>
           <div class="grid-2">
             <div>
-              <label for="recActionType">Action</label>
-              <select id="recActionType">
-                <option value="allocation">Allocation</option>
-                <option value="withdrawal">Withdrawal</option>
+              <label for="recPair">Market</label>
+              <select id="recPair">
+                <option value="bitcoin">BTC/USD</option>
+                <option value="ethereum">ETH/USD</option>
+                <option value="solana">SOL/USD</option>
+                <option value="ripple">XRP/USD</option>
+                <option value="zcash">ZEC/USD</option>
               </select>
             </div>
             <div>
-              <label for="recIntervalUnit">Repeat Every</label>
+              <label for="recIntervalUnit">Run every</label>
               <select id="recIntervalUnit">
                 <option value="day">Day</option>
                 <option value="week">Week</option>
@@ -710,7 +687,7 @@
               </select>
             </div>
           </div>
-          <button class="btn primary" type="submit">Create Recurring Rule</button>
+          <button class="btn primary" type="submit">Start Bot</button>
         </form>
         <div id="recurringList" style="margin-top:12px"></div>
       </div>
@@ -1218,12 +1195,8 @@
       const statusText = $('walletStatusText');
       const connectBtn = $('connectWalletBtn');
       const linkBtn = $('linkServerWalletBtn');
-      const sendContractBtn = $('sendContractTxBtn');
       const disconnectBtn = $('disconnectWalletBtn');
-      const withdrawGate = $('withdrawWalletGate');
       const withdrawAddr = $('withdrawWalletDisplay');
-      const withdrawNet = $('withdrawNetwork');
-      const withdrawSubmit = $('withdrawSubmitBtn');
       const contractStatus = $('contractStatus');
 
       if (walletState.connected && walletState.address) {
@@ -1232,33 +1205,22 @@
         connectBtn.textContent = 'Reconnect Trust Wallet';
         const canSign = walletState.hasProvider !== false && !!getTrustWalletProvider();
         linkBtn.disabled = !canSign;
-        sendContractBtn.disabled = !canSign;
         disconnectBtn.classList.remove('hidden');
         const balSuffix = walletState.native != null && !balanceHidden
           ? ` · ${walletState.native.toFixed(4)} ${walletState.chainId === '1' ? 'ETH' : 'native'}`
           : '';
-        contractStatus.textContent = walletState.contractTxHash
-          ? `${walletState.network || 'Wallet'} · Contract Tx: ${shortHash(walletState.contractTxHash)}${balSuffix}`
-          : `${walletState.network || 'Wallet'} · Trust Wallet connected${balSuffix}`;
-
-        const canWithdraw = walletState.networkId === 'ethereum' && /^0x[a-fA-F0-9]{40}$/.test(walletState.address || '');
-        withdrawGate.classList.toggle('hidden', canWithdraw);
-        withdrawAddr.value = walletState.address;
-        withdrawNet.value = walletState.networkId === 'ethereum' ? 'Ethereum' : (walletState.network || 'Unsupported network');
-        withdrawSubmit.disabled = !canWithdraw;
+        contractStatus.textContent = `${walletState.network || 'Wallet'} · Trust Wallet connected${balSuffix}`;
+        if (withdrawAddr && !withdrawAddr.value && /^0x[a-fA-F0-9]{40}$/.test(walletState.address || '')) {
+          withdrawAddr.value = walletState.address;
+          if ($('withdrawNetwork')) $('withdrawNetwork').value = 'ethereum';
+        }
       } else {
         dot.classList.remove('connected');
         statusText.textContent = 'Trust Wallet disconnected';
         connectBtn.textContent = 'Connect Trust Wallet';
         linkBtn.disabled = true;
-        sendContractBtn.disabled = true;
         disconnectBtn.classList.add('hidden');
-        contractStatus.textContent = 'Contract session: awaiting Trust Wallet connection';
-
-        withdrawGate.classList.remove('hidden');
-        withdrawAddr.value = '';
-        withdrawNet.value = 'Not connected';
-        withdrawSubmit.disabled = true;
+        contractStatus.textContent = 'Wallet not connected';
       }
     }
 
@@ -1658,6 +1620,12 @@
       if (orderType === 'limit' && (!Number.isFinite(limitPrice) || limitPrice <= 0)) {
         return showTradeNotice('Enter a valid limit price.', 'error');
       }
+      if (tradeSide === 'buy') {
+        const available = Number(lastDash && lastDash.portfolio ? lastDash.portfolio.available : 0);
+        if (!(available > 0) || amount > available) {
+          return showTradeNotice('Buy orders need credited funds. Available balance is not enough.', 'error');
+        }
+      }
 
       const execPrice = orderType === 'limit' ? limitPrice : (q && q.price ? q.price : limitPrice);
       const units = execPrice > 0 ? (amount / execPrice) : 0;
@@ -1754,7 +1722,6 @@
     $('connectWalletInlineBtn').onclick = connectTrustWalletFlow;
     $('copyEthTopBtn').onclick = copyAcceptedEth;
     $('copyEthAddress').onclick = copyAcceptedEth;
-    $('gateConnectWalletBtn').onclick = connectTrustWalletFlow;
 
     $('linkServerWalletBtn').onclick = async () => {
       const provider = getTrustWalletProvider();
@@ -1769,46 +1736,9 @@
       }
     };
 
-    $('contractCallForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const provider = getTrustWalletProvider();
-      if (!provider || !walletState.connected || !walletState.address) {
-        return showContractNotice('Connect Trust Wallet before sending a smart contract call.', true);
-      }
-      const to = $('contractAddress').value.trim();
-      if (!/^0x[a-fA-F0-9]{40}$/.test(to)) {
-        return showContractNotice('Enter a valid 0x contract address.', true);
-      }
-      try {
-        const dataHex = normalizeCalldataHex($('contractCalldata').value);
-        const valueHex = ethToWeiHex($('contractValueEth').value);
-        const txParams = {
-          from: walletState.address,
-          to,
-          value: valueHex,
-          data: dataHex
-        };
-        const txHash = await provider.request({
-          method: 'eth_sendTransaction',
-          params: [txParams]
-        });
-        setConnectedWallet(
-          walletState.address,
-          walletState.network,
-          walletState.chainId,
-          walletState.native,
-          walletState.networkId,
-          txHash
-        );
-        showContractNotice(`Smart contract transaction sent: ${txHash}`);
-      } catch (err) {
-        showContractNotice(err.message || 'Smart contract call failed.', true);
-      }
-    });
-
     $('disconnectWalletBtn').onclick = () => {
       disconnectWallet();
-      showActionNotice('Trust Wallet disconnected. Reconnect Trust Wallet to withdraw.');
+      showActionNotice('Trust Wallet disconnected.');
     };
 
     function renderDepositAddress() {
@@ -1874,29 +1804,22 @@
     $('withdrawForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       clearActionNotice();
-      if (!walletState.connected || !walletState.address) {
-        $('walletConnectPanel').classList.remove('hidden');
-        return showActionNotice('Trust Wallet must be connected before withdrawing.', true);
-      }
       const amount = Number($('withdrawAmount').value);
+      const network = $('withdrawNetwork').value;
+      const walletAddress = $('withdrawWalletDisplay').value.trim();
       if (!Number.isFinite(amount) || amount <= 0) {
         return showActionNotice('Enter a valid withdrawal amount.', true);
       }
-      const networkId = walletState.networkId || networkIdForChain(walletState.chainId, walletState.network);
-      if (networkId !== 'ethereum' || !/^0x[a-fA-F0-9]{40}$/.test(walletState.address)) {
-        return showActionNotice('Withdrawals require a Trust Wallet address on Ethereum mainnet.', true);
+      if (!walletAddress) {
+        return showActionNotice('Enter the wallet address that should receive the withdrawal.', true);
       }
       try {
         await api('/api/withdrawals', {
           method: 'POST',
-          body: JSON.stringify({
-            amount,
-            walletAddress: walletState.address,
-            network: networkId
-          })
+          body: JSON.stringify({ amount, walletAddress, network })
         });
         $('withdrawAmount').value = '';
-        showActionNotice(`Withdrawal request of ${money(amount)} to ${shortAddr(walletState.address)} submitted.`);
+        showActionNotice(`Withdrawal request of ${money(amount)} to ${shortAddr(walletAddress)} submitted.`);
         await openAccount();
       } catch (err) {
         showActionNotice(err.message, true);
@@ -1908,17 +1831,18 @@
         const data = await api('/api/recurring-transactions');
         const items = data.items || [];
         if (!items.length) {
-          $('recurringList').innerHTML = '<p class="muted">No recurring transactions yet.</p>';
+          $('recurringList').innerHTML = '<p class="muted">No bots yet.</p>';
           return;
         }
         $('recurringList').innerHTML =
-          '<table><thead><tr><th>Rule</th><th>Amount</th><th>Schedule</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+          '<table><thead><tr><th>Bot</th><th>Capital</th><th>Market</th><th>Schedule</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
           items.map(r => {
             const safeId = encodeURIComponent(String(r.id ?? ''));
             return `
             <tr>
               <td>${escapeHtml(r.label)}</td>
               <td>${displayMoney(r.amount)}</td>
+              <td>${escapeHtml(r.network || '—')}</td>
               <td>Every ${escapeHtml(r.interval_count)} ${escapeHtml(r.interval_unit)}</td>
               <td><span class="badge-proof">${escapeHtml(r.status)}</span></td>
               <td>
@@ -1951,28 +1875,28 @@
     $('recurringForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       clearActionNotice();
-      const actionType = $('recActionType').value;
-      const networkId = walletState.networkId || networkIdForChain(walletState.chainId, walletState.network);
-      if (actionType === 'withdrawal') {
-        if (!walletState.connected || networkId !== 'ethereum' || !/^0x[a-fA-F0-9]{40}$/.test(walletState.address || '')) {
-          return showActionNotice('Connect Trust Wallet on Ethereum mainnet before scheduling a withdrawal.', true);
-        }
+      const amount = Number($('recAmount').value);
+      const available = Number(lastDash && lastDash.portfolio ? lastDash.portfolio.available : 0);
+      if (!Number.isFinite(amount) || amount < 100) {
+        return showActionNotice('Bot trading requires at least $100 of trading capital.', true);
+      }
+      if (amount > available) {
+        return showActionNotice('Credited cash does not cover this trading capital.', true);
       }
       try {
         await api('/api/recurring-transactions', {
           method: 'POST',
           body: JSON.stringify({
             label: $('recLabel').value.trim(),
-            amount: Number($('recAmount').value),
-            actionType,
+            amount,
+            actionType: 'bot',
+            pair: $('recPair').value,
             intervalUnit: $('recIntervalUnit').value,
-            intervalCount: 1,
-            network: actionType === 'withdrawal' ? networkId : 'ethereum',
-            walletAddress: actionType === 'withdrawal' ? walletState.address : ''
+            intervalCount: 1
           })
         });
         $('recurringForm').reset();
-        showActionNotice('Recurring transaction rule created.');
+        showActionNotice('Bot started. It runs only while credited cash covers the trading capital.');
         await loadRecurring();
       } catch (err) {
         showActionNotice(err.message, true);

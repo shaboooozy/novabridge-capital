@@ -1145,18 +1145,29 @@ app.post('/api/trades', auth, restricted, async (req, res) => {
   if (!Number.isFinite(price) || price <= 0) return res.status(400).json({ error: 'Enter a valid price.' });
   if (!Number.isFinite(units) || units < 0) return res.status(400).json({ error: 'Enter a valid size.' });
   const txHash = '0x' + crypto.randomBytes(16).toString('hex');
+  const amountCents = cents(amount);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    if (side === 'buy') {
+      const portfolio = await client.query('SELECT cash_cents FROM portfolios WHERE user_id=$1 FOR UPDATE', [req.session.userId]);
+      const pending = await client.query("SELECT COALESCE(SUM(amount_cents),0) AS amount FROM withdrawal_requests WHERE user_id=$1 AND status='Pending'", [req.session.userId]);
+      const availableCents = Number(portfolio.rows[0]?.cash_cents || 0) - Number(pending.rows[0]?.amount || 0);
+      if (amountCents > availableCents) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Buy orders need credited funds. Available balance is not enough.' });
+      }
+      await client.query('UPDATE portfolios SET cash_cents=cash_cents-$1, updated_at=NOW() WHERE user_id=$2', [amountCents, req.session.userId]);
+    }
     const activity = await client.query(
       'INSERT INTO activities(user_id,activity,type,amount_cents,status) VALUES($1,$2,$3,$4,$5) RETURNING id',
-      [req.session.userId, `${side === 'buy' ? 'Buy' : 'Sell'} ${pair} (${orderType})`, 'Trade', cents(amount), 'Recorded']
+      [req.session.userId, `${side === 'buy' ? 'Buy' : 'Sell'} ${pair} (${orderType})`, 'Trade', amountCents, 'Recorded']
     );
     const row = await client.query(
       `INSERT INTO client_trades(user_id,side,pair,symbol,order_type,amount_cents,price_cents,units,status,tx_hash,activity_id)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,'Recorded',$9,$10)
        RETURNING id`,
-      [req.session.userId, side, pair, symbol, orderType, cents(amount), cents(price), units, txHash, activity.rows[0].id]
+      [req.session.userId, side, pair, symbol, orderType, amountCents, cents(price), units, txHash, activity.rows[0].id]
     );
     await client.query('COMMIT');
     await audit(req, 'trade.recorded', { tradeId: row.rows[0].id, side, pair, amount, price });
@@ -1860,19 +1871,24 @@ app.get('/api/recurring-transactions', auth, async (req, res) => {
 });
 
 app.post('/api/recurring-transactions', auth, verified, restricted, async (req, res) => {
-  const actionType = req.body.actionType === 'withdrawal' ? 'withdrawal' : 'allocation';
   const label = String(req.body.label || '').trim().slice(0, 120);
   const amount = Number(req.body.amount);
   const intervalUnit = String(req.body.intervalUnit || 'day').toLowerCase();
   const intervalCount = Math.max(1, Math.min(365, Number(req.body.intervalCount || 1)));
-  const network = String(req.body.network || 'ethereum').toLowerCase();
-  const walletAddress = String(req.body.walletAddress || '').trim();
+  const pair = String(req.body.pair || req.body.network || 'bitcoin').toLowerCase();
+  const markets = new Set(['bitcoin', 'ethereum', 'solana', 'ripple', 'zcash']);
+  const minCapital = 100;
 
-  if (!label) return res.status(400).json({ error: 'Enter a label for the recurring transaction.' });
-  if (!Number.isFinite(amount) || amount < 10) return res.status(400).json({ error: 'Amount must be at least $10.' });
+  if (!label) return res.status(400).json({ error: 'Enter a name for the bot.' });
+  if (!markets.has(pair)) return res.status(400).json({ error: 'Choose a market for the bot.' });
+  if (!Number.isFinite(amount) || amount < minCapital) return res.status(400).json({ error: 'Bot trading requires at least $100 of trading capital.' });
   if (!txEngine.ALLOWED_UNITS.has(intervalUnit)) return res.status(400).json({ error: 'Invalid schedule interval.' });
-  if (actionType === 'withdrawal' && (!walletPatterns[network] || !walletPatterns[network].test(walletAddress))) {
-    return res.status(400).json({ error: 'Enter a valid wallet address for recurring withdrawal.' });
+
+  const portfolio = await q('SELECT cash_cents FROM portfolios WHERE user_id=$1', [req.session.userId]);
+  const pending = await q("SELECT COALESCE(SUM(amount_cents),0) AS amount FROM withdrawal_requests WHERE user_id=$1 AND status='Pending'", [req.session.userId]);
+  const availableCents = Number(portfolio.rows[0]?.cash_cents || 0) - Number(pending.rows[0]?.amount || 0);
+  if (cents(amount) > availableCents) {
+    return res.status(400).json({ error: 'Credited cash does not cover this trading capital.' });
   }
 
   const r = await q(
@@ -1880,11 +1896,11 @@ app.post('/api/recurring-transactions', auth, verified, restricted, async (req, 
        user_id, action_type, label, amount_cents, network, wallet_address,
        interval_unit, interval_count, next_run_at, status
      )
-     VALUES($1, $2, $3, $4, $5, $6, $7, $8, NOW(), 'active')
+     VALUES($1, 'bot', $2, $3, $4, NULL, $5, $6, NOW(), 'active')
      RETURNING *`,
-    [req.session.userId, actionType, label, cents(amount), network, walletAddress || null, intervalUnit, intervalCount]
+    [req.session.userId, label, cents(amount), pair, intervalUnit, intervalCount]
   );
-  await audit(req, 'recurring.created', { recurringId: r.rows[0].id, actionType, amount, intervalUnit, intervalCount });
+  await audit(req, 'bot.started', { recurringId: r.rows[0].id, amount, pair, intervalUnit, intervalCount });
   res.status(201).json({ item: { ...r.rows[0], amount: money(r.rows[0].amount_cents) } });
 });
 

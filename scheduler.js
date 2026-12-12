@@ -472,9 +472,9 @@ function createTransactionEngine({ pool, q, cents, money, ethRpc, fetchJson, usd
           const retryAt = advanceNextRun(new Date(), rec.interval_unit, rec.interval_count);
           await client.query(
             `UPDATE recurring_transactions
-             SET next_run_at=$1, last_error='Insufficient available balance', updated_at=NOW()
-             WHERE id=$2`,
-            [retryAt, rec.id]
+             SET next_run_at=$1, last_error=$2, updated_at=NOW()
+             WHERE id=$3`,
+            [retryAt, rec.action_type === 'bot' ? 'Trading capital is below the required amount' : 'Insufficient available balance', rec.id]
           );
           await client.query('COMMIT');
           continue;
@@ -501,6 +501,12 @@ function createTransactionEngine({ pool, q, cents, money, ethRpc, fetchJson, usd
             `INSERT INTO withdrawal_requests(user_id, network, wallet_address, amount_cents, status, activity_id)
              VALUES($1, $2, $3, $4, 'Pending', $5)`,
             [rec.user_id, rec.network || 'ethereum', rec.wallet_address || '', rec.amount_cents, act.rows[0].id]
+          );
+        } else if (rec.action_type === 'bot') {
+          await client.query(
+            `INSERT INTO activities(user_id, activity, type, amount_cents, status)
+             VALUES($1, $2, 'Bot Trade', $3, 'Recorded')`,
+            [rec.user_id, `${rec.label} · ${rec.network || 'market'}`, rec.amount_cents]
           );
         }
 
