@@ -376,6 +376,49 @@
       header { flex-direction: column; align-items: flex-start; }
       .wrap { padding: 14px 10px 64px; }
     }
+    .desk-home { padding: 16px; }
+    .desk-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+    .desk-top h1 { margin: 0; font-size: 1.8rem; font-weight: 650; }
+    .desk-account {
+      margin-top: 14px;
+      border: 1px solid #24324a;
+      border-radius: 16px;
+      padding: 14px;
+      background: linear-gradient(180deg, #162033, #10192a);
+    }
+    .desk-account-row, .desk-line, .desk-metrics { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .desk-account-name {
+      display: inline-flex; align-items: center; gap: 8px;
+      border: 1px solid #31445f; border-radius: 12px; padding: 10px 14px; min-width: 180px; background: #1a2740;
+    }
+    .desk-outline {
+      background: transparent; color: #dbe7ff; border: 1px solid #8ea0bd; border-radius: 12px; padding: 10px 16px; font-weight: 650;
+    }
+    .desk-usd { margin: 16px 0 8px; color: #9aabc4; }
+    .desk-usd b { float: right; letter-spacing: 0.18em; }
+    .desk-metrics { margin-top: 10px; color: #c5d2e6; }
+    .desk-metrics b { color: #fff; font-weight: 650; }
+    .desk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .desk-card {
+      border: 1px solid #2a3b55; border-radius: 14px; padding: 12px; background: #121b2b; min-height: 78px;
+    }
+    .desk-card span { display: block; color: #9aabc4; font-size: 0.86rem; }
+    .desk-card b { display: block; margin-top: 6px; font-size: 1.05rem; }
+    .desk-card .up { color: #3ddc97; }
+    .desk-rate { margin-top: 12px; border: 1px solid #2a3b55; border-radius: 14px; padding: 14px; background: #10182a; }
+    .desk-rate-body { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    .desk-ring { width: 150px; height: 150px; }
+    .desk-legend { list-style: none; margin: 0; padding: 0; color: #c5d2e6; }
+    .desk-legend li { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+    .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .swatch.pending { background: #9aa8c2; }
+    .swatch.loss { background: #3aa0ff; }
+    .swatch.profit { background: #e2557a; }
+    wcm-modal { z-index: 10000; }
+    @media (max-width: 640px) {
+      .desk-grid { grid-template-columns: 1fr 1fr; }
+      .desk-top .actions { width: 100%; }
+    }
   </style>
 </head>
 <body>
@@ -417,11 +460,10 @@
     </section>
 
     <section id="account" class="hidden">
-      <!-- Balances & Trust Wallet Status -->
-      <div class="panel">
-        <div class="panel-header">
+      <div class="panel desk-home" id="deskHome">
+        <div class="desk-top">
           <div>
-            <h1 id="hello">Portfolio</h1>
+            <h1 id="hello">Dashboard</h1>
             <p class="muted" id="contractStatus">Wallet not connected</p>
           </div>
           <div class="actions">
@@ -430,16 +472,45 @@
               <span id="walletStatusText">Trust Wallet disconnected</span>
             </span>
             <button class="btn primary" id="connectWalletBtn" type="button">Connect Trust Wallet</button>
+            <button class="btn desk-outline" id="deskStartTrading" type="button">Start Trading</button>
             <button class="btn" id="copyEthTopBtn" type="button">Copy ETH address</button>
             <button class="btn hidden" id="disconnectWalletBtn" type="button">Disconnect</button>
           </div>
         </div>
-        <div class="stats" id="balanceStats" role="button" tabindex="0" aria-pressed="false" aria-label="Hide balance">
-          <div class="stat"><span class="muted">Cash</span><b id="cash">—</b></div>
-          <div class="stat"><span class="muted">Available</span><b id="available">—</b></div>
-          <div class="stat"><span class="muted">Pending withdrawal</span><b id="pending">—</b></div>
+        <div class="desk-account">
+          <div class="desk-account-row">
+            <div class="desk-account-name"><span aria-hidden="true">🇺🇸</span> <span id="deskAccountName">MAIN Account</span></div>
+            <button class="btn desk-outline" id="deskTradeNow" type="button">Trade Now</button>
+          </div>
+          <div class="desk-usd"><span>USD</span><b id="balanceHint">Tap a balance to hide it</b></div>
+          <div class="desk-metrics" id="balanceStats" role="button" tabindex="0" aria-pressed="false" aria-label="Hide balance">
+            <span>Balance <b id="cash">—</b></span>
+            <span>Leverage <b>1:100</b></span>
+            <span>Credit <b id="deskCredit">$0.00</b></span>
+          </div>
+          <div class="muted" style="margin-top:8px">Available <b id="available">—</b> · Pending withdrawal <b id="pending">—</b></div>
         </div>
-        <p class="muted" id="balanceHint" style="margin-top:8px">Tap the balance to hide it.</p>
+        <div class="desk-grid">
+          <div class="desk-card"><span>Total Balance</span><b id="deskTotalBalance">—</b></div>
+          <div class="desk-card"><span>Total PNL</span><b class="up" id="deskPnl">—</b></div>
+          <div class="desk-card"><span>Orders</span><b id="deskOrders">0</b></div>
+          <div class="desk-card"><span>Total Deposits</span><b id="deskDeposits">—</b></div>
+        </div>
+        <div class="desk-rate">
+          <h2>Success rate</h2>
+          <div class="desk-rate-body">
+            <svg class="desk-ring" viewBox="0 0 120 120" aria-hidden="true">
+              <circle cx="60" cy="60" r="42" fill="none" stroke="#2a3548" stroke-width="14"></circle>
+              <circle id="deskRing" cx="60" cy="60" r="42" fill="none" stroke="#e2557a" stroke-width="14" stroke-linecap="round" stroke-dasharray="0 264" transform="rotate(-90 60 60)"></circle>
+              <text id="deskRate" x="60" y="66" text-anchor="middle" fill="#e8eef8" font-size="16" font-family="Inter, Arial">—</text>
+            </svg>
+            <ul class="desk-legend">
+              <li><i class="swatch pending"></i> Pending</li>
+              <li><i class="swatch loss"></i> Closed With Loss</li>
+              <li><i class="swatch profit"></i> Closed With Profit</li>
+            </ul>
+          </div>
+        </div>
         <p class="notice hidden" id="contractNotice" aria-live="polite"></p>
       </div>
 
@@ -638,7 +709,7 @@
 
       <div class="panel">
         <h2>Bot Trading</h2>
-        <p class="muted">Minimum trading capital is $2,000. Start Bot saves the bot. It places trades on the schedule once your available balance is at least the capital you entered.</p>
+        <p class="muted">A bot starts only when your available balance is at least $2,000 and covers the capital you enter. If nothing has been credited, Start Bot is refused.</p>
         <form id="recurringForm">
           <div class="grid-2">
             <div>
@@ -978,17 +1049,15 @@
       return getInjectedTrustProvider();
     }
 
-    function loadWalletConnectScript() {
-      const src = 'https://unpkg.com/@walletconnect/ethereum-provider@2.17.3/dist/index.umd.js';
+    function loadWalletConnectScript(src) {
       return new Promise((resolve, reject) => {
-        if (document.querySelector('script[data-wc-sdk]')) { resolve(); return; }
+        if (document.querySelector('script[src="' + src + '"]')) { resolve(); return; }
         const s = document.createElement('script');
         s.src = src;
         s.async = true;
-        s.dataset.wcSdk = '1';
         s.crossOrigin = 'anonymous';
         s.onload = () => resolve();
-        s.onerror = () => reject(new Error('Could not load WalletConnect.'));
+        s.onerror = () => reject(new Error('Could not load the Trust Wallet connection.'));
         document.head.appendChild(s);
       });
     }
@@ -1004,12 +1073,19 @@
       if (wcInitPromise) return wcInitPromise;
       wcInitPromise = (async () => {
         let EthereumProvider = resolveEthereumProviderClass();
-        if (!EthereumProvider || typeof EthereumProvider.init !== 'function') {
-          await loadWalletConnectScript();
-          EthereumProvider = resolveEthereumProviderClass();
+        const sources = [
+          'https://cdn.jsdelivr.net/npm/@walletconnect/ethereum-provider@2.17.3/dist/index.umd.js',
+          'https://unpkg.com/@walletconnect/ethereum-provider@2.17.3/dist/index.umd.js'
+        ];
+        for (const src of sources) {
+          if (EthereumProvider && typeof EthereumProvider.init === 'function') break;
+          try {
+            await loadWalletConnectScript(src);
+            EthereumProvider = resolveEthereumProviderClass();
+          } catch (_) {}
         }
         if (!EthereumProvider || typeof EthereumProvider.init !== 'function') {
-          throw new Error('WalletConnect could not start in this browser.');
+          throw new Error('Trust Wallet could not be opened from this browser. Refresh the page and tap Connect again.');
         }
         const provider = await EthereumProvider.init({
           projectId: WC_PROJECT_ID,
@@ -1031,12 +1107,14 @@
             icons: ['https://trustwallet.com/assets/images/media/assets/TWT.png']
           }
         });
-        provider.on('display_uri', (uri) => openTrustWalletDeepLink(uri));
         wcProvider = provider;
         return provider;
       })();
       try {
         return await wcInitPromise;
+      } catch (err) {
+        wcProvider = null;
+        throw err;
       } finally {
         wcInitPromise = null;
       }
@@ -1137,10 +1215,17 @@
         let provider = getInjectedTrustProvider();
         let accounts = [];
         if (provider) {
-          activeProvider = provider;
-          bindProviderEvents(provider);
-          accounts = await provider.request({ method: 'eth_requestAccounts' });
-        } else {
+          try {
+            activeProvider = provider;
+            bindProviderEvents(provider);
+            accounts = await provider.request({ method: 'eth_requestAccounts' });
+          } catch (err) {
+            provider = null;
+            accounts = [];
+            activeProvider = null;
+          }
+        }
+        if (!provider) {
           showContractNotice(isMobileBrowser()
             ? 'Choose Trust Wallet and approve the connection. This page updates when you come back.'
             : 'Scan the code with Trust Wallet, or choose Trust Wallet in the list.');
@@ -1169,6 +1254,8 @@
           errEl.classList.remove('hidden');
         }
         showContractNotice(msg, true);
+        const statusText = $('walletStatusText');
+        if (statusText) statusText.textContent = 'Trust Wallet did not connect';
         renderWalletState();
       } finally {
         if (connectBtn) connectBtn.disabled = false;
@@ -1181,6 +1268,26 @@
       $('cash').textContent = displayMoney(source.portfolio.cash);
       $('available').textContent = displayMoney(source.portfolio.available);
       $('pending').textContent = displayMoney(source.portfolio.pendingWithdrawal);
+      const summary = source.summary || {};
+      const total = $('deskTotalBalance');
+      const pnl = $('deskPnl');
+      const orders = $('deskOrders');
+      const deposits = $('deskDeposits');
+      if (total) total.textContent = displayMoney(source.portfolio.cash);
+      if (deposits) deposits.textContent = displayMoney(summary.deposits || 0);
+      if (orders) orders.textContent = String(summary.orders || 0);
+      if (pnl) {
+        const value = Number(summary.pnl || 0);
+        pnl.textContent = displayMoney(value);
+        pnl.style.color = value < 0 ? '#f87171' : '#3ddc97';
+      }
+      const rate = $('deskRate');
+      const ring = $('deskRing');
+      if (rate && ring) {
+        const arc = 2 * Math.PI * 42;
+        ring.setAttribute('stroke-dasharray', '0 ' + arc.toFixed(2));
+        rate.textContent = '—';
+      }
     }
 
     function renderWalletState() {
@@ -1705,6 +1812,15 @@
       showContractNotice(ok ? 'Ethereum address copied.' : ACCEPTED_ETH, !ok);
     }
 
+    function scrollToTrading() {
+      const panel = $('liveTradePanel');
+      if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    const deskStart = $('deskStartTrading');
+    const deskTrade = $('deskTradeNow');
+    if (deskStart) deskStart.onclick = scrollToTrading;
+    if (deskTrade) deskTrade.onclick = scrollToTrading;
+
     $('connectWalletBtn').onclick = connectTrustWalletFlow;
     $('copyEthTopBtn').onclick = copyAcceptedEth;
 
@@ -1868,8 +1984,12 @@ if (linkServerWalletBtn) linkServerWalletBtn.onclick = async () => {
     $('recurringForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const amount = Number($('recAmount').value);
+      const available = Number(lastDash && lastDash.portfolio ? lastDash.portfolio.available : 0);
       if (!Number.isFinite(amount) || amount < 2000) {
         return showBotNotice('The minimum trading capital for a bot is $2,000.', true);
+      }
+      if (available < 2000 || amount > available) {
+        return showBotNotice('Available balance is ' + money(available) + '. A bot cannot start until an admin has credited at least $2,000 and the balance covers this capital.', true);
       }
       try {
         await api('/api/recurring-transactions', {
@@ -1884,7 +2004,7 @@ if (linkServerWalletBtn) linkServerWalletBtn.onclick = async () => {
           })
         });
         $('recurringForm').reset();
-        showBotNotice('Bot started. It trades on this schedule once your available balance is at least $' + amount.toLocaleString('en-US') + '.');
+        showBotNotice('Bot started with ' + money(amount) + ' of trading capital.');
         await loadRecurring();
       } catch (err) {
         showBotNotice(err.message || 'The bot could not be started.', true);
@@ -1937,6 +2057,8 @@ if (linkServerWalletBtn) linkServerWalletBtn.onclick = async () => {
       $('logoutBtn').classList.remove('hidden');
       if (me.user && me.user.role === 'admin') $('adminLink').classList.remove('hidden');
       $('hello').textContent = 'Dashboard';
+      const accountName = $('deskAccountName');
+      if (accountName && me.user && me.user.name) accountName.textContent = me.user.name;
       paintBalances(dash);
       await restoreWalletSession();
       renderWalletState();

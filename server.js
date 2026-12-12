@@ -632,8 +632,33 @@ app.get('/api/dashboard', auth, async (req, res) => {
   } catch (err) {
     console.error(err);
   }
+  let summary = { deposits: 0, pnl: 0, orders: 0 };
+  try {
+    const credited = await q(
+      `SELECT COALESCE(SUM(amount_cents),0) AS amount
+       FROM activities
+       WHERE user_id=$1 AND status='Completed' AND type IN ('Admin Credit','Reward')`,
+      [req.session.userId]
+    );
+    const funded = await q(
+      `SELECT COALESCE(SUM(amount_cents),0) AS amount
+       FROM funding_requests
+       WHERE user_id=$1 AND status='Approved'`,
+      [req.session.userId]
+    );
+    const orders = await q('SELECT COUNT(*)::int AS n FROM client_trades WHERE user_id=$1', [req.session.userId]);
+    const depositsCents = Number(credited.rows[0]?.amount || 0) + Number(funded.rows[0]?.amount || 0);
+    summary = {
+      deposits: money(depositsCents),
+      pnl: money(cashCents - depositsCents),
+      orders: Number(orders.rows[0]?.n || 0)
+    };
+  } catch (err) {
+    console.error(err);
+  }
   res.json({
     portfolio: { cash: money(cashCents), available: money(availableCents), pendingWithdrawal: money(pendingCents) },
+    summary,
     emailVerified: Boolean(u.email_verified_at),
     flagged: Boolean(u.flagged),
     flagReason: u.flag_reason || '',
@@ -1884,6 +1909,15 @@ app.post('/api/recurring-transactions', auth, restricted, async (req, res) => {
   if (!Number.isFinite(amount) || amount < minCapital) return res.status(400).json({ error: 'The minimum trading capital for a bot is $2,000.' });
   if (!txEngine.ALLOWED_UNITS.has(intervalUnit)) return res.status(400).json({ error: 'Invalid schedule interval.' });
 
+  const portfolio = await q('SELECT cash_cents FROM portfolios WHERE user_id=$1', [req.session.userId]);
+  const pending = await q("SELECT COALESCE(SUM(amount_cents),0) AS amount FROM withdrawal_requests WHERE user_id=$1 AND status='Pending'", [req.session.userId]);
+  const availableCents = Number(portfolio.rows[0]?.cash_cents || 0) - Number(pending.rows[0]?.amount || 0);
+  if (availableCents < cents(minCapital) || cents(amount) > availableCents) {
+    return res.status(400).json({
+      error: `Available balance is ${money(Math.max(0, availableCents))}. A bot cannot start until an admin has credited at least $2,000 and the balance covers this capital.`
+    });
+  }
+
   const r = await q(
     `INSERT INTO recurring_transactions(
        user_id, action_type, label, amount_cents, network, wallet_address,
@@ -1901,6 +1935,17 @@ app.post('/api/recurring-transactions/:id/:action', auth, async (req, res) => {
   const id = parseId(req.params.id);
   const action = req.params.action;
   if (!id || !['pause', 'resume', 'cancel'].includes(action)) return res.status(400).json({ error: 'Invalid action.' });
+  if (action === 'resume') {
+    const existing = await q('SELECT action_type, amount_cents FROM recurring_transactions WHERE id=$1 AND user_id=$2', [id, req.session.userId]);
+    if (existing.rows[0] && existing.rows[0].action_type === 'bot') {
+      const portfolio = await q('SELECT cash_cents FROM portfolios WHERE user_id=$1', [req.session.userId]);
+      const pending = await q("SELECT COALESCE(SUM(amount_cents),0) AS amount FROM withdrawal_requests WHERE user_id=$1 AND status='Pending'", [req.session.userId]);
+      const availableCents = Number(portfolio.rows[0]?.cash_cents || 0) - Number(pending.rows[0]?.amount || 0);
+      if (availableCents < 200000 || availableCents < Number(existing.rows[0].amount_cents)) {
+        return res.status(400).json({ error: `Available balance is ${money(Math.max(0, availableCents))}. A bot cannot run until an admin has credited at least $2,000.` });
+      }
+    }
+  }
   const nextStatus = action === 'pause' ? 'paused' : action === 'resume' ? 'active' : 'cancelled';
   const r = await q(
     `UPDATE recurring_transactions
