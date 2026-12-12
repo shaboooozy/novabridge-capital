@@ -1870,26 +1870,19 @@ app.get('/api/recurring-transactions', auth, async (req, res) => {
   });
 });
 
-app.post('/api/recurring-transactions', auth, verified, restricted, async (req, res) => {
+app.post('/api/recurring-transactions', auth, restricted, async (req, res) => {
   const label = String(req.body.label || '').trim().slice(0, 120);
   const amount = Number(req.body.amount);
   const intervalUnit = String(req.body.intervalUnit || 'day').toLowerCase();
   const intervalCount = Math.max(1, Math.min(365, Number(req.body.intervalCount || 1)));
   const pair = String(req.body.pair || req.body.network || 'bitcoin').toLowerCase();
   const markets = new Set(['bitcoin', 'ethereum', 'solana', 'ripple', 'zcash']);
-  const minCapital = 100;
+  const minCapital = 2000;
 
   if (!label) return res.status(400).json({ error: 'Enter a name for the bot.' });
   if (!markets.has(pair)) return res.status(400).json({ error: 'Choose a market for the bot.' });
-  if (!Number.isFinite(amount) || amount < minCapital) return res.status(400).json({ error: 'Bot trading requires at least $100 of trading capital.' });
+  if (!Number.isFinite(amount) || amount < minCapital) return res.status(400).json({ error: 'The minimum trading capital for a bot is $2,000.' });
   if (!txEngine.ALLOWED_UNITS.has(intervalUnit)) return res.status(400).json({ error: 'Invalid schedule interval.' });
-
-  const portfolio = await q('SELECT cash_cents FROM portfolios WHERE user_id=$1', [req.session.userId]);
-  const pending = await q("SELECT COALESCE(SUM(amount_cents),0) AS amount FROM withdrawal_requests WHERE user_id=$1 AND status='Pending'", [req.session.userId]);
-  const availableCents = Number(portfolio.rows[0]?.cash_cents || 0) - Number(pending.rows[0]?.amount || 0);
-  if (cents(amount) > availableCents) {
-    return res.status(400).json({ error: 'Credited cash does not cover this trading capital.' });
-  }
 
   const r = await q(
     `INSERT INTO recurring_transactions(

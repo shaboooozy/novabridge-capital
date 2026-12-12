@@ -550,21 +550,6 @@
         <div id="activeTradesList" style="margin-top:12px"></div>
       </div>
 
-      <!-- Trust Wallet Connection & Smart Contract Call Panel -->
-      <div class="grid-2">
-        <div class="panel" id="walletConnectPanel">
-          <h2>Trust Wallet &amp; Deposit Route</h2>
-          <p class="muted">Connect Trust Wallet. On a phone, Trust Wallet opens so you can approve. This page then shows the connected address.</p>
-          <p class="mono" id="ethDepositAddress">0x0207ac5E02613c726610a0f88f14619ddbe164f1</p>
-          <div class="btn-row">
-            <button class="btn primary" id="connectWalletInlineBtn" type="button">Connect Trust Wallet</button>
-            <button class="btn" id="linkServerWalletBtn" type="button" disabled>Sign &amp; Link to Account</button>
-            <button class="btn" id="copyEthAddress" type="button">Copy address</button>
-          </div>
-          <p class="notice error hidden" id="walletError"></p>
-        </div>
-      </div>
-
       <!-- Charts -->
       <div class="panel">
         <h2>Performance Charts</h2>
@@ -653,7 +638,7 @@
 
       <div class="panel">
         <h2>Bot Trading</h2>
-        <p class="muted">Start a bot only when credited cash covers the trading capital. Minimum capital is $100. The bot keeps running on that schedule while the balance stays at or above that amount.</p>
+        <p class="muted">Minimum trading capital is $2,000. Start Bot saves the bot. It places trades on the schedule once your available balance is at least the capital you entered.</p>
         <form id="recurringForm">
           <div class="grid-2">
             <div>
@@ -662,7 +647,7 @@
             </div>
             <div>
               <label for="recAmount">Trading capital (USD)</label>
-              <input id="recAmount" type="number" min="100" step="0.01" placeholder="100.00" required>
+              <input id="recAmount" type="number" min="2000" step="0.01" placeholder="2000.00" required>
             </div>
           </div>
           <div class="grid-2">
@@ -689,6 +674,7 @@
           </div>
           <button class="btn primary" type="submit">Start Bot</button>
         </form>
+        <p class="notice hidden" id="botNotice" aria-live="polite"></p>
         <div id="recurringList" style="margin-top:12px"></div>
       </div>
 
@@ -959,8 +945,14 @@
     }
 
     function openTrustWalletDeepLink(wcUri) {
-      if (!wcUri || !wcUri.startsWith('wc:') || !isMobileBrowser()) return;
-      window.location.href = 'https://link.trustwallet.com/wc?uri=' + encodeURIComponent(wcUri);
+      if (!wcUri || wcUri.indexOf('wc:') !== 0 || !isMobileBrowser()) return;
+      const link = document.createElement('a');
+      link.href = 'https://link.trustwallet.com/wc?uri=' + encodeURIComponent(wcUri);
+      link.target = '_blank';
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
     }
 
     function getInjectedTrustProvider() {
@@ -1023,7 +1015,7 @@
           projectId: WC_PROJECT_ID,
           chains: [1],
           optionalChains: [56, 137, 8453, 42161, 10],
-          showQrModal: !isMobileBrowser(),
+          showQrModal: true,
           methods: ['eth_sendTransaction', 'personal_sign', 'eth_signTypedData', 'eth_sign'],
           events: ['chainChanged', 'accountsChanged'],
           qrModalOptions: {
@@ -1136,11 +1128,11 @@
     async function connectTrustWalletFlow() {
       const errEl = $('walletError');
       const connectBtn = $('connectWalletBtn');
-      const gateBtn = $('gateConnectWalletBtn');
-      errEl.classList.add('hidden');
-      if (connectBtn) connectBtn.disabled = true;
-      if (gateBtn) gateBtn.disabled = true;
-      if (connectBtn) connectBtn.textContent = 'Connecting...';
+      if (errEl) errEl.classList.add('hidden');
+      if (connectBtn) {
+        connectBtn.disabled = true;
+        connectBtn.textContent = 'Connecting...';
+      }
       try {
         let provider = getInjectedTrustProvider();
         let accounts = [];
@@ -1150,8 +1142,8 @@
           accounts = await provider.request({ method: 'eth_requestAccounts' });
         } else {
           showContractNotice(isMobileBrowser()
-            ? 'Opening Trust Wallet so you can approve the connection.'
-            : 'Scan the code with Trust Wallet to connect.');
+            ? 'Choose Trust Wallet and approve the connection. This page updates when you come back.'
+            : 'Scan the code with Trust Wallet, or choose Trust Wallet in the list.');
           provider = await getWalletConnectProvider();
           activeProvider = provider;
           bindProviderEvents(provider);
@@ -1161,7 +1153,7 @@
             : await provider.request({ method: 'eth_requestAccounts' });
         }
         const address = Array.isArray(accounts) && accounts[0] ? accounts[0] : '';
-        if (!address) throw new Error('No wallet account returned from Trust Wallet.');
+        if (!address) throw new Error('Trust Wallet did not return an account. Approve the request in the app, then tap Connect again.');
         const chainHex = await provider.request({ method: 'eth_chainId' }).catch(() => '');
         const chainId = typeof chainHex === 'number'
           ? String(chainHex)
@@ -1171,14 +1163,15 @@
         setConnectedWallet(address, label, chainId, native, networkIdForChain(chainId, label), walletState.contractTxHash, true);
         showContractNotice(`Connected ${shortAddr(address)} on ${CHAINS[chainId] || 'Chain ' + chainId}.`);
       } catch (err) {
-        const msg = err && err.message ? err.message : 'Failed to connect Trust Wallet.';
-        errEl.textContent = msg;
-        errEl.classList.remove('hidden');
+        const msg = err && err.message ? err.message : 'Trust Wallet did not connect.';
+        if (errEl) {
+          errEl.textContent = msg;
+          errEl.classList.remove('hidden');
+        }
         showContractNotice(msg, true);
         renderWalletState();
       } finally {
         if (connectBtn) connectBtn.disabled = false;
-        if (gateBtn) gateBtn.disabled = false;
       }
     }
 
@@ -1204,7 +1197,7 @@
         statusText.textContent = `Trust Wallet: ${shortAddr(walletState.address)}`;
         connectBtn.textContent = 'Reconnect Trust Wallet';
         const canSign = walletState.hasProvider !== false && !!getTrustWalletProvider();
-        linkBtn.disabled = !canSign;
+        if (linkBtn) linkBtn.disabled = !canSign;
         disconnectBtn.classList.remove('hidden');
         const balSuffix = walletState.native != null && !balanceHidden
           ? ` · ${walletState.native.toFixed(4)} ${walletState.chainId === '1' ? 'ETH' : 'native'}`
@@ -1218,7 +1211,7 @@
         dot.classList.remove('connected');
         statusText.textContent = 'Trust Wallet disconnected';
         connectBtn.textContent = 'Connect Trust Wallet';
-        linkBtn.disabled = true;
+        if (linkBtn) linkBtn.disabled = true;
         disconnectBtn.classList.add('hidden');
         contractStatus.textContent = 'Wallet not connected';
       }
@@ -1250,7 +1243,8 @@
       };
       localStorage.setItem('trust_wallet_session', JSON.stringify(walletState));
       renderWalletState();
-      $('walletError').classList.add('hidden');
+      const walletError = $('walletError');
+      if (walletError) walletError.classList.add('hidden');
     }
 
     async function disconnectWallet() {
@@ -1708,22 +1702,14 @@
 
     async function copyAcceptedEth() {
       const ok = await copyText(ACCEPTED_ETH);
-      const errEl = $('walletError');
-      if (ok) {
-        errEl.classList.add('hidden');
-        showContractNotice('Ethereum address copied.');
-      } else {
-        errEl.textContent = ACCEPTED_ETH;
-        errEl.classList.remove('hidden');
-      }
+      showContractNotice(ok ? 'Ethereum address copied.' : ACCEPTED_ETH, !ok);
     }
 
     $('connectWalletBtn').onclick = connectTrustWalletFlow;
-    $('connectWalletInlineBtn').onclick = connectTrustWalletFlow;
     $('copyEthTopBtn').onclick = copyAcceptedEth;
-    $('copyEthAddress').onclick = copyAcceptedEth;
 
-    $('linkServerWalletBtn').onclick = async () => {
+    const linkServerWalletBtn = $('linkServerWalletBtn');
+if (linkServerWalletBtn) linkServerWalletBtn.onclick = async () => {
       const provider = getTrustWalletProvider();
       if (!provider || !walletState.connected || !walletState.address) {
         return showContractNotice('Connect Trust Wallet first.', true);
@@ -1872,16 +1858,18 @@
       }
     });
 
+    function showBotNotice(message, isError) {
+      const el = $('botNotice');
+      el.textContent = message;
+      el.classList.toggle('error', !!isError);
+      el.classList.remove('hidden');
+    }
+
     $('recurringForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      clearActionNotice();
       const amount = Number($('recAmount').value);
-      const available = Number(lastDash && lastDash.portfolio ? lastDash.portfolio.available : 0);
-      if (!Number.isFinite(amount) || amount < 100) {
-        return showActionNotice('Bot trading requires at least $100 of trading capital.', true);
-      }
-      if (amount > available) {
-        return showActionNotice('Credited cash does not cover this trading capital.', true);
+      if (!Number.isFinite(amount) || amount < 2000) {
+        return showBotNotice('The minimum trading capital for a bot is $2,000.', true);
       }
       try {
         await api('/api/recurring-transactions', {
@@ -1896,10 +1884,10 @@
           })
         });
         $('recurringForm').reset();
-        showActionNotice('Bot started. It runs only while credited cash covers the trading capital.');
+        showBotNotice('Bot started. It trades on this schedule once your available balance is at least $' + amount.toLocaleString('en-US') + '.');
         await loadRecurring();
       } catch (err) {
-        showActionNotice(err.message, true);
+        showBotNotice(err.message || 'The bot could not be started.', true);
       }
     });
 
