@@ -488,7 +488,6 @@
             <span>Leverage <b>1:100</b></span>
             <span>Credit <b id="deskCredit">$0.00</b></span>
           </div>
-          <div class="muted" style="margin-top:8px">Available <b id="available">—</b> · Pending withdrawal <b id="pending">—</b></div>
         </div>
         <div class="desk-grid">
           <div class="desk-card"><span>Total Balance</span><b id="deskTotalBalance">—</b></div>
@@ -1266,8 +1265,10 @@
       const source = dash || lastDash;
       if (!source || !source.portfolio) return;
       $('cash').textContent = displayMoney(source.portfolio.cash);
-      $('available').textContent = displayMoney(source.portfolio.available);
-      $('pending').textContent = displayMoney(source.portfolio.pendingWithdrawal);
+      const availableEl = $('available');
+      const pendingEl = $('pending');
+      if (availableEl) availableEl.textContent = displayMoney(source.portfolio.available);
+      if (pendingEl) pendingEl.textContent = displayMoney(source.portfolio.pendingWithdrawal);
       const summary = source.summary || {};
       const total = $('deskTotalBalance');
       const pnl = $('deskPnl');
