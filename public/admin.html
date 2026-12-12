@@ -166,11 +166,11 @@
               <button class="btn" type="button" id="unflagBtn">Clear flag</button>
             </div>
             <div class="row">
-              <div><label>Credit amount</label><input id="creditAmount" type="number" min="0.01" step="0.01" value="1000" /></div>
+              <div><label>Profit amount</label><input id="creditAmount" type="number" min="0.01" step="0.01" value="1000" /></div>
               <div><label>Debit amount</label><input id="debitAmount" type="number" min="0.01" step="0.01" value="100" /></div>
             </div>
             <div class="btn-row">
-              <button class="btn" type="button" id="creditBtn">Credit</button>
+              <button class="btn" type="button" id="creditBtn">Distribute profit</button>
               <button class="btn danger" type="button" id="debitBtn">Debit</button>
             </div>
           </form>
@@ -460,8 +460,8 @@
     $('creditBtn').addEventListener('click', async () => {
       try {
         const amount = Number($('creditAmount').value);
-        await api('/api/admin/users/' + $('editUserId').value + '/credit', { method: 'POST', body: JSON.stringify({ amount, note: 'Admin credit' }) });
-        notice('Credit applied.');
+        await api('/api/admin/users/' + $('editUserId').value + '/credit', { method: 'POST', body: JSON.stringify({ amount, note: 'Profit' }) });
+        notice('Profit distributed.');
         await loadAll();
       } catch (error) { notice(error.message, 'error'); }
     });

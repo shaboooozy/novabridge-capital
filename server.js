@@ -634,10 +634,16 @@ app.get('/api/dashboard', auth, async (req, res) => {
   }
   let summary = { deposits: 0, pnl: 0, orders: 0 };
   try {
-    const credited = await q(
+    const profit = await q(
       `SELECT COALESCE(SUM(amount_cents),0) AS amount
        FROM activities
-       WHERE user_id=$1 AND status='Completed' AND type IN ('Admin Credit','Reward')`,
+       WHERE user_id=$1 AND status='Completed' AND type IN ('Admin Credit','Profit','Reward')`,
+      [req.session.userId]
+    );
+    const reversed = await q(
+      `SELECT COALESCE(SUM(amount_cents),0) AS amount
+       FROM activities
+       WHERE user_id=$1 AND status='Completed' AND type='Admin Debit'`,
       [req.session.userId]
     );
     const funded = await q(
@@ -647,10 +653,10 @@ app.get('/api/dashboard', auth, async (req, res) => {
       [req.session.userId]
     );
     const orders = await q('SELECT COUNT(*)::int AS n FROM client_trades WHERE user_id=$1', [req.session.userId]);
-    const depositsCents = Number(credited.rows[0]?.amount || 0) + Number(funded.rows[0]?.amount || 0);
+    const profitCents = Number(profit.rows[0]?.amount || 0) - Number(reversed.rows[0]?.amount || 0);
     summary = {
-      deposits: money(depositsCents),
-      pnl: money(cashCents - depositsCents),
+      deposits: money(Number(funded.rows[0]?.amount || 0)),
+      pnl: money(profitCents),
       orders: Number(orders.rows[0]?.n || 0)
     };
   } catch (err) {
@@ -663,7 +669,12 @@ app.get('/api/dashboard', auth, async (req, res) => {
     flagged: Boolean(u.flagged),
     flagReason: u.flag_reason || '',
     accountStatus: u.account_status || 'active',
-    activities: a.rows.map(x => ({ ...x, amount: money(x.amount_cents) })),
+    activities: a.rows.map(x => ({
+      ...x,
+      activity: (x.type === 'Admin Credit' || x.type === 'Profit' || /^admin credit$/i.test(String(x.activity || ''))) ? 'Profit' : x.activity,
+      type: x.type === 'Admin Credit' ? 'Profit' : x.type,
+      amount: money(x.amount_cents)
+    })),
     products: products.rows.map(x => ({ ...x, minimum: money(x.minimum_cents) })),
     proofOfTrades: recordedTrades.concat(proofOfTrades),
     trades: recordedTrades.concat(proofOfTrades)
@@ -1075,8 +1086,9 @@ app.post('/api/admin/users/:id/credit', auth, admin, async (req, res) => {
     const user = await client.query('SELECT id,name,email FROM users WHERE id=$1 FOR UPDATE', [userId]);
     if (!user.rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'User not found.' }); }
     const amountCents = cents(amount);
+    const label = (!note || /^admin credit$/i.test(note)) ? 'Profit' : note;
     await client.query('UPDATE portfolios SET cash_cents=cash_cents+$1, updated_at=NOW() WHERE user_id=$2', [amountCents, userId]);
-    await client.query('INSERT INTO activities(user_id,activity,type,amount_cents,status) VALUES($1,$2,$3,$4,$5)', [userId, note || 'Admin credit', 'Admin Credit', amountCents, 'Completed']);
+    await client.query('INSERT INTO activities(user_id,activity,type,amount_cents,status) VALUES($1,$2,$3,$4,$5)', [userId, label, 'Profit', amountCents, 'Completed']);
     await client.query('INSERT INTO audit_logs(user_id,action,metadata) VALUES($1,$2,$3)', [req.session.userId, 'user.balance_credited', { creditedUserId: userId, creditedUserEmail: user.rows[0].email, amount, note }]);
     await client.query('COMMIT');
     res.json({ ok: true, user: user.rows[0], amount: money(amountCents) });
