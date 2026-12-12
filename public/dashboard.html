@@ -1016,13 +1016,9 @@
 
     function openTrustWalletDeepLink(wcUri) {
       if (!wcUri || wcUri.indexOf('wc:') !== 0 || !isMobileBrowser()) return;
-      const link = document.createElement('a');
-      link.href = 'https://link.trustwallet.com/wc?uri=' + encodeURIComponent(wcUri);
-      link.target = '_blank';
-      link.rel = 'noopener';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      const status = $('contractStatus');
+      if (status) status.textContent = 'Opening Trust Wallet. Approve the connection, then return to this page.';
+      window.location.href = 'https://link.trustwallet.com/wc?uri=' + encodeURIComponent(wcUri);
     }
 
     function getInjectedTrustProvider() {
@@ -1036,10 +1032,7 @@
       const list = [];
       if (window.ethereum) list.push(window.ethereum);
       if (window.ethereum && Array.isArray(window.ethereum.providers)) list.push(...window.ethereum.providers);
-      const flagged = list.find(provider => isTrustProvider(provider));
-      if (flagged) return flagged;
-      if (window.ethereum && typeof window.ethereum.request === 'function') return window.ethereum;
-      return null;
+      return list.find(provider => isTrustProvider(provider)) || null;
     }
 
     function getTrustWalletProvider() {
@@ -1088,9 +1081,8 @@
         }
         const provider = await EthereumProvider.init({
           projectId: WC_PROJECT_ID,
-          chains: [1],
-          optionalChains: [56, 137, 8453, 42161, 10],
-          showQrModal: true,
+          optionalChains: [1, 56, 137, 8453, 42161, 10],
+          showQrModal: !isMobileBrowser(),
           methods: ['eth_sendTransaction', 'personal_sign', 'eth_signTypedData', 'eth_sign'],
           events: ['chainChanged', 'accountsChanged'],
           qrModalOptions: {
@@ -1106,6 +1098,7 @@
             icons: ['https://trustwallet.com/assets/images/media/assets/TWT.png']
           }
         });
+        provider.on('display_uri', (uri) => openTrustWalletDeepLink(uri));
         wcProvider = provider;
         return provider;
       })();
@@ -1253,9 +1246,11 @@
           errEl.classList.remove('hidden');
         }
         showContractNotice(msg, true);
-        const statusText = $('walletStatusText');
-        if (statusText) statusText.textContent = 'Trust Wallet did not connect';
         renderWalletState();
+        const status = $('contractStatus');
+        const statusText = $('walletStatusText');
+        if (status) status.textContent = msg;
+        if (statusText) statusText.textContent = 'Trust Wallet did not connect';
       } finally {
         if (connectBtn) connectBtn.disabled = false;
       }
