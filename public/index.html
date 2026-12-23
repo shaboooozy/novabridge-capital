@@ -1,0 +1,2092 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trade Terminal — Virtual Desk</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --panel: #0e1522;
+      --panel-2: #131d2f;
+      --stroke: #1e2d47;
+      --text: #e6eefc;
+      --muted: #8296b8;
+      --brand: #3b82f6;
+      --brand-hover: #2563eb;
+      --brand-soft: rgba(59, 130, 246, 0.14);
+      --brand-border: rgba(59, 130, 246, 0.45);
+      --up: #10b981;
+      --up-soft: rgba(16, 185, 129, 0.12);
+      --down: #ef4444;
+      --down-soft: rgba(239, 68, 68, 0.12);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.12);
+      --warn-border: rgba(251, 191, 36, 0.35);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.12);
+      --danger-border: rgba(248, 113, 113, 0.35);
+      --success: #34d399;
+      --success-soft: rgba(52, 211, 153, 0.12);
+      --success-border: rgba(52, 211, 153, 0.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Arial, sans-serif;
+      background: radial-gradient(circle at 15% 0%, #111c33 0%, var(--bg) 55%);
+      color: var(--text);
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 18px 80px; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--stroke);
+    }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; }
+    .brand {
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--up-soft);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--up);
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--up);
+      animation: pulse 1.6s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    .actions, .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    a { color: #60a5fa; }
+    .btn {
+      border: 1px solid var(--stroke);
+      border-radius: 10px;
+      padding: 9px 13px;
+      color: var(--text);
+      background: var(--panel-2);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.86rem;
+      min-height: 40px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--brand-soft);
+      border-color: var(--brand-border);
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #ffffff;
+    }
+    .btn.primary:hover:not(:disabled) {
+      background: var(--brand-hover);
+      border-color: var(--brand-hover);
+    }
+    .btn.buy {
+      background: var(--up);
+      border-color: var(--up);
+      color: #052e16;
+      font-weight: 700;
+    }
+    .btn.buy:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn.sell {
+      background: var(--down);
+      border-color: var(--down);
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .btn.sell:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn.warn {
+      background: var(--warn-soft);
+      border-color: var(--warn-border);
+      color: var(--warn);
+    }
+    .ticker-bar {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .ticker-card {
+      background: var(--panel);
+      border: 1px solid var(--stroke);
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .ticker-card:hover { border-color: var(--brand-border); background: var(--panel-2); }
+    .ticker-card.active { border-color: var(--brand); background: var(--brand-soft); }
+    .ticker-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; font-weight: 700; }
+    .ticker-price { font-size: 1rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .ticker-sub { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); margin-top: 3px; }
+    .up { color: var(--up); }
+    .down { color: var(--down); }
+
+    .panel {
+      margin-top: 16px;
+      background: var(--panel);
+      border: 1px solid var(--stroke);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    h1, h2, h3 { margin: 0 0 6px; color: var(--text); font-weight: 700; }
+    h1 { font-size: 1.25rem; }
+    h2 { font-size: 1.02rem; }
+    h3 { font-size: 0.9rem; color: var(--muted); }
+    .muted { color: var(--muted); line-height: 1.45; font-size: 0.86rem; }
+    form, .stack { display: grid; gap: 11px; }
+    label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 700;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--stroke);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.92rem;
+      min-height: 40px;
+      font-family: inherit;
+    }
+    textarea { min-height: 76px; resize: vertical; }
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid rgba(59, 130, 246, 0.28);
+      border-color: var(--brand);
+      background: #0c1424;
+    }
+    input[readonly] {
+      background: #0a101b;
+      color: var(--muted);
+    }
+    .tabs { display: flex; gap: 6px; margin: 6px 0 2px; flex-wrap: wrap; }
+    .tab {
+      border: 1px solid var(--stroke);
+      background: var(--panel-2);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 12px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.78rem;
+      min-height: 34px;
+    }
+    .tab.active {
+      color: #ffffff;
+      border-color: var(--brand);
+      background: var(--brand);
+    }
+    .tab.buy-tab.active {
+      color: #052e16;
+      border-color: var(--up);
+      background: var(--up);
+    }
+    .tab.sell-tab.active {
+      color: #ffffff;
+      border-color: var(--down);
+      background: var(--down);
+    }
+    .notice {
+      border: 1px solid var(--success-border);
+      background: var(--success-soft);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--success);
+      margin-top: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      word-break: break-word;
+    }
+    .notice.error {
+      border-color: var(--danger-border);
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .notice.warn {
+      border-color: var(--warn-border);
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+    .stats-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+    #balanceStats { cursor: pointer; }
+    .stat {
+      border: 1px solid var(--stroke);
+      background: var(--panel-2);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .stat b { display: block; font-size: 1.15rem; margin-top: 4px; color: var(--text); font-variant-numeric: tabular-nums; }
+    .wallet-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--stroke);
+      font-size: 0.8rem;
+      background: var(--panel-2);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
+    .dot.connected { background: var(--up); box-shadow: 0 0 8px var(--up); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid-desk { display: grid; grid-template-columns: 1.65fr 1fr; gap: 14px; }
+    .chart-box {
+      border: 1px solid var(--stroke);
+      background: var(--panel-2);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .chart-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .chart-meta { font-size: 0.8rem; color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+    svg.chart { width: 100%; height: 185px; display: block; overflow: visible; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.8rem; }
+    .badge-proof {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: var(--brand-soft);
+      color: #93c5fd;
+      border: 1px solid var(--brand-border);
+    }
+    .badge-buy {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: var(--up-soft);
+      color: var(--up);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .badge-sell {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: var(--down-soft);
+      color: var(--down);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+    .quote-summary {
+      border: 1px solid var(--stroke);
+      background: var(--panel-2);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .tape-list {
+      max-height: 220px;
+      overflow-y: auto;
+      display: grid;
+      gap: 5px;
+      margin-top: 8px;
+    }
+    .tape-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      border: 1px solid rgba(30, 45, 71, 0.65);
+      font-size: 0.78rem;
+      font-variant-numeric: tabular-nums;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+    th, td {
+      text-align: left;
+      padding: 9px 7px;
+      border-bottom: 1px solid var(--stroke);
+      font-size: 0.85rem;
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .hidden { display: none; }
+    @media (max-width: 900px) {
+      .ticker-bar { grid-template-columns: repeat(2, 1fr); }
+      .stats-4 { grid-template-columns: repeat(2, 1fr); }
+      .grid-desk { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 720px) {
+      .stats, .stats-4, .grid-2, .ticker-bar { grid-template-columns: 1fr; }
+      header { flex-direction: column; align-items: flex-start; }
+      .wrap { padding: 14px 10px 64px; }
+    }
+    .desk-home { padding: 16px; }
+    .desk-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+    .desk-top h1 { margin: 0; font-size: 1.8rem; font-weight: 650; }
+    .desk-account {
+      margin-top: 14px;
+      border: 1px solid #24324a;
+      border-radius: 16px;
+      padding: 14px;
+      background: linear-gradient(180deg, #162033, #10192a);
+    }
+    .desk-account-row, .desk-line, .desk-metrics { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .desk-account-name {
+      display: inline-flex; align-items: center; gap: 8px;
+      border: 1px solid #31445f; border-radius: 12px; padding: 10px 14px; min-width: 180px; background: #1a2740;
+    }
+    .desk-outline {
+      background: transparent; color: #dbe7ff; border: 1px solid #8ea0bd; border-radius: 12px; padding: 10px 16px; font-weight: 650;
+    }
+    .desk-usd { margin: 16px 0 8px; color: #9aabc4; }
+    .desk-usd b { float: right; letter-spacing: 0.18em; }
+    .desk-metrics { margin-top: 10px; color: #c5d2e6; }
+    .desk-metrics b { color: #fff; font-weight: 650; }
+    .desk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .desk-card {
+      border: 1px solid #2a3b55; border-radius: 14px; padding: 12px; background: #121b2b; min-height: 78px;
+    }
+    .desk-card span { display: block; color: #9aabc4; font-size: 0.86rem; }
+    .desk-card b { display: block; margin-top: 6px; font-size: 1.05rem; }
+    .desk-card .up { color: #3ddc97; }
+    .desk-rate { margin-top: 12px; border: 1px solid #2a3b55; border-radius: 14px; padding: 14px; background: #10182a; }
+    .desk-rate-body { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    .desk-ring { width: 150px; height: 150px; }
+    .desk-legend { list-style: none; margin: 0; padding: 0; color: #c5d2e6; }
+    .desk-legend li { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+    .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .swatch.pending { background: #9aa8c2; }
+    .swatch.loss { background: #3aa0ff; }
+    .swatch.profit { background: #e2557a; }
+    wcm-modal { z-index: 10000; }
+    @media (max-width: 640px) {
+      .desk-grid { grid-template-columns: 1fr 1fr; }
+      .desk-top .actions { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand-wrap">
+        <div class="brand">TERMINAL</div>
+        <span class="live-pill"><span class="live-dot"></span><span id="feedStatus">Live Market Feed</span></span>
+      </div>
+      <div class="actions">
+        <a class="btn" href="/">Back</a>
+        <a class="btn hidden" id="adminLink" href="/admin.html">Admin</a>
+        <button class="btn hidden" id="logoutBtn" type="button">Log out</button>
+      </div>
+    </header>
+
+    <!-- Live CoinGecko / Kraken Ticker Tape -->
+    <div class="ticker-bar" id="tickerBar" aria-label="Live market quotes"></div>
+
+    <section class="panel" id="gate">
+      <h1>Sign in</h1>
+      <p class="muted">Sign in to access your trading terminal and settlement status.</p>
+      <div class="tabs">
+        <button class="tab active" id="tabLogin" type="button">Sign in</button>
+        <button class="tab" id="tabRegister" type="button">Create account</button>
+      </div>
+      <form id="loginForm">
+        <div><label for="loginEmail">Email</label><input id="loginEmail" type="email" autocomplete="email" required></div>
+        <div><label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" minlength="8" required></div>
+        <button class="btn primary" type="submit">Sign in</button>
+      </form>
+      <form id="registerForm" class="hidden">
+        <div><label for="regName">Name</label><input id="regName" autocomplete="name" required></div>
+        <div><label for="regEmail">Email</label><input id="regEmail" type="email" autocomplete="email" required></div>
+        <div><label for="regPassword">Password</label><input id="regPassword" type="password" autocomplete="new-password" minlength="8" required></div>
+        <button class="btn primary" type="submit">Create account</button>
+      </form>
+      <p class="notice error hidden" id="gateError" aria-live="polite"></p>
+    </section>
+
+    <section id="account" class="hidden">
+      <div class="panel desk-home" id="deskHome">
+        <div class="desk-top">
+          <div>
+            <h1 id="hello">Dashboard</h1>
+            <p class="muted" id="contractStatus">Wallet not connected</p>
+          </div>
+          <div class="actions">
+            <span class="wallet-pill" id="walletBadge">
+              <span class="dot" id="walletDot"></span>
+              <span id="walletStatusText">Trust Wallet disconnected</span>
+            </span>
+            <button class="btn primary" id="connectWalletBtn" type="button">Connect Trust Wallet</button>
+            <button class="btn desk-outline" id="deskStartTrading" type="button">Start Trading</button>
+            <button class="btn" id="copyEthTopBtn" type="button">Copy ETH address</button>
+            <button class="btn hidden" id="disconnectWalletBtn" type="button">Disconnect</button>
+          </div>
+        </div>
+        <div class="desk-account">
+          <div class="desk-account-row">
+            <div class="desk-account-name"><span aria-hidden="true">🇺🇸</span> <span id="deskAccountName">MAIN Account</span></div>
+            <button class="btn desk-outline" id="deskTradeNow" type="button">Trade Now</button>
+          </div>
+          <div class="desk-usd"><span>USD</span><b id="balanceHint">Tap a balance to hide it</b></div>
+          <div class="desk-metrics" id="balanceStats" role="button" tabindex="0" aria-pressed="false" aria-label="Hide balance">
+            <span>Balance <b id="cash">—</b></span>
+            <span>Leverage <b>1:100</b></span>
+            <span>Credit <b id="deskCredit">$0.00</b></span>
+          </div>
+        </div>
+        <div class="desk-grid">
+          <div class="desk-card"><span>Total Balance</span><b id="deskTotalBalance">—</b></div>
+          <div class="desk-card"><span>Total PNL</span><b class="up" id="deskPnl">—</b></div>
+          <div class="desk-card"><span>Orders</span><b id="deskOrders">0</b></div>
+          <div class="desk-card"><span>Total Deposits</span><b id="deskDeposits">—</b></div>
+        </div>
+        <div class="desk-rate">
+          <h2>Success rate</h2>
+          <div class="desk-rate-body">
+            <svg class="desk-ring" viewBox="0 0 120 120" aria-hidden="true">
+              <circle cx="60" cy="60" r="42" fill="none" stroke="#2a3548" stroke-width="14"></circle>
+              <circle id="deskRing" cx="60" cy="60" r="42" fill="none" stroke="#e2557a" stroke-width="14" stroke-linecap="round" stroke-dasharray="0 264" transform="rotate(-90 60 60)"></circle>
+              <text id="deskRate" x="60" y="66" text-anchor="middle" fill="#e8eef8" font-size="16" font-family="Inter, Arial">—</text>
+            </svg>
+            <ul class="desk-legend">
+              <li><i class="swatch pending"></i> Pending</li>
+              <li><i class="swatch loss"></i> Closed With Loss</li>
+              <li><i class="swatch profit"></i> Closed With Profit</li>
+            </ul>
+          </div>
+        </div>
+        <p class="notice hidden" id="contractNotice" aria-live="polite"></p>
+      </div>
+
+      <!-- Market Depth & Virtual Execution Tape -->
+      <div class="grid-desk">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 id="marketChartTitle">Market Price &amp; Volume</h2>
+              <p class="muted" id="marketSourceMeta">Source: loading...</p>
+            </div>
+            <div class="tabs" id="rangeTabs"></div>
+          </div>
+          <svg class="chart" id="marketPriceChart" viewBox="0 0 600 190" role="img" aria-label="Asset price chart"></svg>
+        </div>
+
+        <div class="panel">
+          <h2>Virtual Execution Tape</h2>
+          <p class="muted">Live simulated order fills anchored to current market ticks.</p>
+          <div class="tape-list" id="virtualTape"></div>
+        </div>
+      </div>
+
+      <!-- Live Buy / Sell Trading Session -->
+      <div class="panel" id="liveTradePanel">
+        <div class="panel-header">
+          <div>
+            <h2>Live Trading Session (Buy / Sell)</h2>
+            <p class="muted">Buy orders use credited available balance. A buy is rejected when an admin has not credited enough cash.</p>
+          </div>
+          <div class="tabs">
+            <button class="tab buy-tab active" id="tabBuy" type="button">Buy</button>
+            <button class="tab sell-tab" id="tabSell" type="button">Sell</button>
+          </div>
+        </div>
+
+        <div class="quote-summary" style="margin-top:10px">
+          <div>
+            <span class="muted">Active Market:</span>
+            <strong id="tradeMarketLabel">BTC/USD</strong>
+          </div>
+          <div>
+            <span class="muted">Mark Price:</span>
+            <strong class="mono" id="tradeMarkPrice">—</strong>
+          </div>
+          <div>
+            <span class="muted">Est. Units:</span>
+            <strong class="mono" id="tradeEstUnits">0.000000 BTC</strong>
+          </div>
+        </div>
+
+        <form id="tradeSessionForm" style="margin-top:12px">
+          <div class="grid-2">
+            <div>
+              <label for="tradePairSelect">Market Pair</label>
+              <select id="tradePairSelect">
+                <option value="bitcoin">BTC/USD (Bitcoin)</option>
+                <option value="ethereum">ETH/USD (Ethereum)</option>
+                <option value="solana">SOL/USD (Solana)</option>
+                <option value="ripple">XRP/USD (XRP)</option>
+                <option value="zcash">ZEC/USD (Zcash)</option>
+              </select>
+            </div>
+            <div>
+              <label for="tradeOrderType">Order Type</label>
+              <select id="tradeOrderType">
+                <option value="market">Market</option>
+                <option value="limit">Limit</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label for="tradeAmountUsd">Order Size (USD)</label>
+              <input id="tradeAmountUsd" type="number" min="1" step="0.01" placeholder="100.00" required>
+            </div>
+            <div id="tradeLimitPriceBox" class="hidden">
+              <label for="tradeLimitPrice">Limit Price (USD)</label>
+              <input id="tradeLimitPrice" type="number" min="0.0001" step="any" placeholder="0.00">
+            </div>
+          </div>
+          <button class="btn buy" id="executeTradeBtn" type="submit">Execute Buy Order</button>
+        </form>
+        <p class="notice hidden" id="tradeNotice" aria-live="polite"></p>
+      </div>
+
+      <!-- Active Buy & Sell Trades and Market Movements -->
+      <div class="panel" id="activeTradesPanel">
+        <div class="panel-header">
+          <div>
+            <h2>Active Buy &amp; Sell Trades &amp; Market Movements</h2>
+            <p class="muted" id="movementSummary">Tracking live market movement and active buy/sell orders.</p>
+          </div>
+          <div class="tabs" id="tradeFilterTabs">
+            <button class="tab active" data-filter="all" type="button">All</button>
+            <button class="tab" data-filter="buy" type="button">Buy</button>
+            <button class="tab" data-filter="sell" type="button">Sell</button>
+          </div>
+        </div>
+
+        <div class="stats-4">
+          <div class="stat"><span class="muted">24h Move</span><b id="moveChange24h">—</b></div>
+          <div class="stat"><span class="muted">24h High / Low</span><b id="moveHighLow">—</b></div>
+          <div class="stat"><span class="muted">Active Buy Volume</span><b id="activeBuyVol">$0.00</b></div>
+          <div class="stat"><span class="muted">Active Sell Volume</span><b id="activeSellVol">$0.00</b></div>
+        </div>
+
+        <div id="activeTradesList" style="margin-top:12px"></div>
+      </div>
+
+      <!-- Charts -->
+      <div class="panel">
+        <h2>Performance Charts</h2>
+        <div class="grid-2">
+          <div class="chart-box">
+            <div class="chart-head">
+              <h3>Balance &amp; Equity Curve</h3>
+              <span class="chart-meta" id="equityLatest">—</span>
+            </div>
+            <svg class="chart" id="equityChart" viewBox="0 0 420 190" role="img" aria-label="Balance and equity chart"></svg>
+          </div>
+          <div class="chart-box">
+            <div class="chart-head">
+              <h3>Trade Volume by Execution</h3>
+              <span class="chart-meta" id="volumeTotal">—</span>
+            </div>
+            <svg class="chart" id="volumeChart" viewBox="0 0 420 190" role="img" aria-label="Trade volume chart"></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Deposit & Withdraw Actions -->
+      <div class="panel">
+        <h2>Funds &amp; Transfers</h2>
+        <div class="tabs">
+          <button class="tab active" id="tabDeposit" type="button">Deposit</button>
+          <button class="tab" id="tabWithdraw" type="button">Withdraw</button>
+        </div>
+
+        <form id="depositForm">
+          <div class="grid-2">
+            <div>
+              <label for="depositAmount">Deposit Amount (USD)</label>
+              <input id="depositAmount" type="number" min="100" step="0.01" placeholder="100.00" required>
+            </div>
+            <div>
+              <label for="depositNetwork">Network</label>
+              <select id="depositNetwork">
+                <option value="bitcoin">Bitcoin</option>
+                <option value="ethereum">Ethereum</option>
+                <option value="solana">Solana</option>
+                <option value="xrp">XRP</option>
+                <option value="stellar">Stellar</option>
+                <option value="zcash">Zcash</option>
+              </select>
+            </div>
+          </div>
+          <div id="depositAddressBox" class="notice hidden"></div>
+          <button class="btn primary" type="submit">Submit Deposit Request</button>
+        </form>
+
+        <form id="withdrawForm" class="hidden">
+          <div class="grid-2">
+            <div>
+              <label for="withdrawAmount">Withdrawal Amount (USD)</label>
+              <input id="withdrawAmount" type="number" min="1" step="0.01" placeholder="50.00" required>
+            </div>
+            <div>
+              <label for="withdrawNetwork">Network</label>
+              <select id="withdrawNetwork">
+                <option value="ethereum">Ethereum</option>
+                <option value="bitcoin">Bitcoin</option>
+                <option value="solana">Solana</option>
+                <option value="xrp">XRP</option>
+                <option value="stellar">Stellar</option>
+                <option value="zcash">Zcash</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label for="withdrawWalletDisplay">Wallet address</label>
+            <input id="withdrawWalletDisplay" placeholder="Paste the address that should receive this withdrawal" required>
+          </div>
+          <button class="btn primary" id="withdrawSubmitBtn" type="submit">Request Withdrawal</button>
+        </form>
+
+        <p class="notice hidden" id="actionNotice" aria-live="polite"></p>
+      </div>
+
+      <!-- Proof of Trades -->
+      <div class="panel">
+        <h2>Proof of Trades</h2>
+        <p class="muted">Verified trade executions with transaction hash proof and block/settlement status.</p>
+        <div id="tradeProofs"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Bot Trading</h2>
+        <p class="muted">A bot starts only when your available balance is at least $2,000 and covers the capital you enter. If nothing has been credited, Start Bot is refused.</p>
+        <form id="recurringForm">
+          <div class="grid-2">
+            <div>
+              <label for="recLabel">Bot name</label>
+              <input id="recLabel" placeholder="BTC bot" required>
+            </div>
+            <div>
+              <label for="recAmount">Trading capital (USD)</label>
+              <input id="recAmount" type="number" min="2000" step="0.01" placeholder="2000.00" required>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label for="recPair">Market</label>
+              <select id="recPair">
+                <option value="bitcoin">BTC/USD</option>
+                <option value="ethereum">ETH/USD</option>
+                <option value="solana">SOL/USD</option>
+                <option value="ripple">XRP/USD</option>
+                <option value="zcash">ZEC/USD</option>
+              </select>
+            </div>
+            <div>
+              <label for="recIntervalUnit">Run every</label>
+              <select id="recIntervalUnit">
+                <option value="day">Day</option>
+                <option value="week">Week</option>
+                <option value="month">Month</option>
+                <option value="hour">Hour</option>
+                <option value="minute">Minute</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn primary" type="submit">Start Bot</button>
+        </form>
+        <p class="notice hidden" id="botNotice" aria-live="polite"></p>
+        <div id="recurringList" style="margin-top:12px"></div>
+      </div>
+
+      <!-- Recent Activity -->
+      <div class="panel">
+        <h2>Recent activity</h2>
+        <div id="activity"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const DEPOSITS = {
+      BTC: { id: 'bitcoin', network: 'Bitcoin Mainnet', address: 'bc1qymu6sdct5zehsg9tghnswn3pqt88kkcddss2gz', warning: 'Bitcoin Mainnet only. Do not send wrapped Bitcoin or other tokens.' },
+      ETH: { id: 'ethereum', network: 'Ethereum Mainnet', address: '0x0207ac5E02613c726610a0f88f14619ddbe164f1', warning: 'Ethereum Mainnet only. This route is for ETH, not automatically for ERC-20 tokens.' },
+      SOL: { id: 'solana', network: 'Solana Mainnet', address: '2CQ4hAJAdGMck42XAunaxjUdWeeFHHjvNVpSq9BBBvrU', warning: 'Solana Mainnet only. Confirm the asset before sending.' },
+      XRP: { id: 'ripple', network: 'XRP Ledger', address: 'rLx5MED8Fh3VQenyEdQDt4fEy7YGemrQV9', warning: 'XRP Ledger only. No destination tag is on file. If the address requires one, the transfer can be lost.' },
+      ZEC: { id: 'zcash', network: 'Zcash Mainnet', address: 't1MLXZDifNbQtVCrB4KzcbiXzitUqEKA2vu', warning: 'Zcash transparent address. Do not send shielded transactions here.' },
+      XLM: { id: 'stellar', network: 'Stellar Mainnet', address: '', warning: 'Stellar Mainnet only. Check memo requirements with your deposit route.' }
+    };
+    const TICKER_COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'ZEC'];
+    const RANGES = [['1', '1D'], ['7', '7D'], ['30', '30D'], ['90', '90D']];
+    const CHAINS = { '1': 'Ethereum', '56': 'BNB Chain', '137': 'Polygon', '8453': 'Base', '42161': 'Arbitrum', '10': 'Optimism' };
+    const MASK = '*****';
+    const WC_PROJECT_ID = '5e5d035c8e562e85049e93b2a9ca2d23';
+    const $ = id => document.getElementById(id);
+
+    let lastDash = null;
+    let balanceHidden = false;
+    let quotes = [];
+    let chart = null;
+    let selected = 'bitcoin';
+    let days = '7';
+    let tradeSide = 'buy';
+    let activeTradeFilter = 'all';
+    let tapeTimer = null;
+    let boundProvider = null;
+    let wcProvider = null;
+    let activeProvider = null;
+    let wcInitPromise = null;
+
+    let walletState = {
+      connected: false,
+      address: '',
+      network: '',
+      networkId: '',
+      chainId: '',
+      native: null,
+      contractTxHash: ''
+    };
+    const ACCEPTED_ETH = '0x0207ac5E02613c726610a0f88f14619ddbe164f1';
+    let depositNetworks = [];
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"]/g, c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;'
+      }[c]));
+    }
+
+    function shortHash(hash) {
+      if (!hash) return '—';
+      if (hash.length <= 16) return hash;
+      return hash.slice(0, 10) + '...' + hash.slice(-6);
+    }
+
+    async function api(url, opt = {}) {
+      const r = await fetch(url, {
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        ...opt
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    function money(n) {
+      return Number(n || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+    }
+
+    function displayMoney(n) {
+      return balanceHidden ? MASK : money(n);
+    }
+
+    function showGateError(message) {
+      const el = $('gateError');
+      el.textContent = message;
+      el.classList.remove('hidden');
+    }
+
+    function clearGateError() {
+      const el = $('gateError');
+      el.textContent = '';
+      el.classList.add('hidden');
+    }
+
+    function showActionNotice(message, isError = false) {
+      const el = $('actionNotice');
+      el.textContent = message;
+      el.classList.toggle('error', isError);
+      el.classList.remove('hidden');
+    }
+
+    function clearActionNotice() {
+      const el = $('actionNotice');
+      el.textContent = '';
+      el.classList.remove('error');
+      el.classList.add('hidden');
+    }
+
+    function showContractNotice(message, isError = false) {
+      const el = $('contractNotice');
+      el.textContent = message;
+      el.classList.toggle('error', isError);
+      el.classList.remove('hidden');
+    }
+
+    function showTradeNotice(message, mode = 'ok') {
+      const el = $('tradeNotice');
+      el.textContent = message;
+      el.classList.remove('error', 'warn');
+      if (mode === 'error') el.classList.add('error');
+      if (mode === 'warn') el.classList.add('warn');
+      el.classList.remove('hidden');
+    }
+
+    function shortAddr(addr) {
+      if (!addr || addr.length < 12) return addr;
+      return addr.slice(0, 6) + '...' + addr.slice(-4);
+    }
+
+    async function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+      return false;
+    }
+
+    function syncTradeSummary() {
+      const coinId = $('tradePairSelect').value || selected;
+      const q = quotes.find(item => item.id === coinId);
+      const sym = q ? q.symbol : (coinId === 'ripple' ? 'XRP' : coinId.slice(0, 3).toUpperCase());
+      const orderType = $('tradeOrderType').value;
+      const limitPrice = Number($('tradeLimitPrice').value);
+      const markPrice = orderType === 'limit' && Number.isFinite(limitPrice) && limitPrice > 0
+        ? limitPrice
+        : (q && q.price ? q.price : 0);
+      const usdSize = Number($('tradeAmountUsd').value);
+      const units = markPrice > 0 && Number.isFinite(usdSize) && usdSize > 0
+        ? (usdSize / markPrice)
+        : 0;
+
+      $('tradeMarketLabel').textContent = `${sym}/USD`;
+      $('tradeMarkPrice').textContent = markPrice ? money(markPrice) : '—';
+      $('tradeEstUnits').textContent = `${units.toFixed(6)} ${sym}`;
+    }
+
+    function setTradeSide(side) {
+      tradeSide = side === 'sell' ? 'sell' : 'buy';
+      $('tabBuy').classList.toggle('active', tradeSide === 'buy');
+      $('tabSell').classList.toggle('active', tradeSide === 'sell');
+      const btn = $('executeTradeBtn');
+      btn.textContent = tradeSide === 'buy' ? 'Execute Buy Order' : 'Execute Sell Order';
+      btn.classList.toggle('buy', tradeSide === 'buy');
+      btn.classList.toggle('sell', tradeSide === 'sell');
+    }
+
+    function getNormalizedTrades(dash) {
+      const raw = (dash && Array.isArray(dash.trades) && dash.trades.length)
+        ? dash.trades
+        : (dash && Array.isArray(dash.proofOfTrades) ? dash.proofOfTrades : []);
+      return raw.map((t, idx) => {
+        const sideRaw = String(t.side || t.type || '').toLowerCase();
+        const side = sideRaw.includes('sell') ? 'sell' : 'buy';
+        const pair = t.pair || t.market || 'BTC/USD';
+        const amount = Number(t.amount ?? t.value ?? 0);
+        const price = Number(t.price ?? t.execPrice ?? 0);
+        const units = Number(t.units ?? (price > 0 && amount > 0 ? amount / price : 0));
+        return {
+          id: t.id || `trd-${idx + 1}`,
+          side,
+          pair,
+          orderType: t.orderType || t.order_type || 'market',
+          amount: Number.isFinite(amount) ? amount : 0,
+          price: Number.isFinite(price) ? price : 0,
+          units: Number.isFinite(units) ? units : 0,
+          status: t.status || 'Active'
+        };
+      });
+    }
+
+    function renderActiveTradesAndMovements(dash) {
+      const activeQ = quotes.find(q => q.id === selected) || quotes[0];
+      const chg = activeQ ? Number(activeQ.change) : NaN;
+      const moveEl = $('moveChange24h');
+      if (Number.isFinite(chg)) {
+        moveEl.textContent = `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`;
+        moveEl.className = chg >= 0 ? 'up' : 'down';
+      } else {
+        moveEl.textContent = activeQ ? activeQ.source : '—';
+        moveEl.className = '';
+      }
+
+      const hiLoEl = $('moveHighLow');
+      if (activeQ && (activeQ.high || activeQ.low)) {
+        hiLoEl.textContent = `${activeQ.high ? money(activeQ.high) : '—'} / ${activeQ.low ? money(activeQ.low) : '—'}`;
+      } else {
+        hiLoEl.textContent = '—';
+      }
+
+      const allTrades = getNormalizedTrades(dash);
+      const buyVol = allTrades.filter(t => t.side === 'buy').reduce((s, t) => s + t.amount, 0);
+      const sellVol = allTrades.filter(t => t.side === 'sell').reduce((s, t) => s + t.amount, 0);
+      $('activeBuyVol').textContent = displayMoney(buyVol);
+      $('activeSellVol').textContent = displayMoney(sellVol);
+
+      const dirLabel = Number.isFinite(chg)
+        ? `${activeQ.symbol}/USD is ${chg >= 0 ? 'trending up' : 'pulling back'} (${chg >= 0 ? '+' : ''}${chg.toFixed(2)}% 24h)`
+        : 'Live quote stream active';
+      $('movementSummary').textContent = `${dirLabel} · ${allTrades.length} tracked buy/sell trades.`;
+
+      const filtered = activeTradeFilter === 'all'
+        ? allTrades
+        : allTrades.filter(t => t.side === activeTradeFilter);
+
+      const wrap = $('activeTradesList');
+      if (!filtered.length) {
+        wrap.innerHTML = '<p class="muted">No active trades for this filter yet. Place a Buy or Sell order above to track it here.</p>';
+        return;
+      }
+
+      wrap.innerHTML =
+        '<table><thead><tr><th>Side</th><th>Pair</th><th>Order</th><th>Units</th><th>Size (USD)</th><th>Status</th></tr></thead><tbody>' +
+        filtered.map(t => {
+          const badgeCls = t.side === 'buy' ? 'badge-buy' : 'badge-sell';
+          return `<tr>
+            <td><span class="${badgeCls}">${escapeHtml(t.side.toUpperCase())}</span></td>
+            <td>${escapeHtml(t.pair)}</td>
+            <td>${escapeHtml(String(t.orderType || 'market').toUpperCase())}</td>
+            <td class="mono">${escapeHtml(t.units ? t.units.toFixed(6) : '—')}</td>
+            <td>${displayMoney(t.amount)}</td>
+            <td><span class="badge-proof">${escapeHtml(t.status)}</span></td>
+          </tr>`;
+        }).join('') +
+        '</tbody></table>';
+    }
+
+    const announcedProviders = [];
+    window.addEventListener('eip6963:announceProvider', (event) => {
+      if (event.detail && event.detail.provider) announcedProviders.push(event.detail);
+    });
+    window.dispatchEvent(new Event('eip6963:requestProvider'));
+
+    function isTrustProvider(provider, info) {
+      if (!provider || typeof provider.request !== 'function') return false;
+      if (provider.isTrust || provider.isTrustWallet) return true;
+      const rdns = info && info.rdns;
+      const name = info && info.name;
+      return rdns === 'com.trustwallet.app' || /trust\s*wallet/i.test(name || '');
+    }
+
+    function isMobileBrowser() {
+      return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    }
+
+    function openTrustWalletDeepLink(wcUri) {
+      if (!wcUri || wcUri.indexOf('wc:') !== 0 || !isMobileBrowser()) return;
+      const status = $('contractStatus');
+      if (status) status.textContent = 'Opening Trust Wallet. Approve the connection, then return to this page.';
+      window.location.href = 'https://link.trustwallet.com/wc?uri=' + encodeURIComponent(wcUri);
+    }
+
+    function getInjectedTrustProvider() {
+      const announced = announcedProviders.find(item => isTrustProvider(item.provider, item.info));
+      if (announced) return announced.provider;
+      const trustRoot = window.trustwallet;
+      if (trustRoot) {
+        if (trustRoot.ethereum && typeof trustRoot.ethereum.request === 'function') return trustRoot.ethereum;
+        if (typeof trustRoot.request === 'function') return trustRoot;
+      }
+      const list = [];
+      if (window.ethereum) list.push(window.ethereum);
+      if (window.ethereum && Array.isArray(window.ethereum.providers)) list.push(...window.ethereum.providers);
+      const flagged = list.find(provider => isTrustProvider(provider));
+      if (flagged) return flagged;
+      // Trust Wallet's iPhone browser injects window.ethereum and often does not set isTrust.
+      if (isMobileBrowser() && window.ethereum && typeof window.ethereum.request === 'function') return window.ethereum;
+      return null;
+    }
+
+    function getTrustWalletProvider() {
+      if (activeProvider && typeof activeProvider.request === 'function') return activeProvider;
+      if (wcProvider && wcProvider.session) return wcProvider;
+      return getInjectedTrustProvider();
+    }
+
+    function loadWalletConnectScript(src) {
+      return new Promise((resolve, reject) => {
+        if (document.querySelector('script[src="' + src + '"]')) { resolve(); return; }
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        s.crossOrigin = 'anonymous';
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error('Could not load the Trust Wallet connection.'));
+        document.head.appendChild(s);
+      });
+    }
+
+    function resolveEthereumProviderClass() {
+      const umd = window['@walletconnect/ethereum-provider'] || window.WalletConnectEthereumProvider;
+      if (!umd) return null;
+      return umd.EthereumProvider || (umd.default && umd.default.EthereumProvider) || umd.default || umd;
+    }
+
+    async function getWalletConnectProvider() {
+      if (wcProvider) return wcProvider;
+      if (wcInitPromise) return wcInitPromise;
+      wcInitPromise = (async () => {
+        let EthereumProvider = resolveEthereumProviderClass();
+        const sources = [
+          'https://cdn.jsdelivr.net/npm/@walletconnect/ethereum-provider@2.17.3/dist/index.umd.js',
+          'https://unpkg.com/@walletconnect/ethereum-provider@2.17.3/dist/index.umd.js'
+        ];
+        for (const src of sources) {
+          if (EthereumProvider && typeof EthereumProvider.init === 'function') break;
+          try {
+            await loadWalletConnectScript(src);
+            EthereumProvider = resolveEthereumProviderClass();
+          } catch (_) {}
+        }
+        if (!EthereumProvider || typeof EthereumProvider.init !== 'function') {
+          throw new Error('Trust Wallet could not be opened from this browser. Refresh the page and tap Connect again.');
+        }
+        const provider = await EthereumProvider.init({
+          projectId: WC_PROJECT_ID,
+          optionalChains: [1, 56, 137, 8453, 42161, 10],
+          showQrModal: !isMobileBrowser(),
+          methods: ['eth_sendTransaction', 'personal_sign', 'eth_signTypedData', 'eth_sign'],
+          events: ['chainChanged', 'accountsChanged'],
+          qrModalOptions: {
+            themeMode: 'dark',
+            explorerRecommendedWalletIds: [
+              '4622a2b2d6af1c9844944291e5e7351a6aa24cd7b23099efac1b2fd875da31a0'
+            ]
+          },
+          metadata: {
+            name: 'NovaBridge Capital',
+            description: 'NovaBridge Capital account',
+            url: window.location.origin,
+            icons: ['https://trustwallet.com/assets/images/media/assets/TWT.png']
+          }
+        });
+        provider.on('display_uri', (uri) => openTrustWalletDeepLink(uri));
+        wcProvider = provider;
+        return provider;
+      })();
+      try {
+        return await wcInitPromise;
+      } catch (err) {
+        wcProvider = null;
+        throw err;
+      } finally {
+        wcInitPromise = null;
+      }
+    }
+
+    function bindProviderEvents(provider) {
+      if (!provider || typeof provider.on !== 'function' || boundProvider === provider) return;
+      boundProvider = provider;
+      provider.on('accountsChanged', async (accounts) => {
+        if (!Array.isArray(accounts) || !accounts[0]) {
+          disconnectWallet();
+          showContractNotice('Wallet account disconnected.');
+          return;
+        }
+        const addr = accounts[0];
+        const native = await readNativeBalance(provider, addr);
+        setConnectedWallet(addr, walletState.network || 'Trust Wallet', walletState.chainId || '1', native, walletState.networkId || 'ethereum', walletState.contractTxHash);
+      });
+      provider.on('chainChanged', async (chainHex) => {
+        if (!walletState.connected || !walletState.address) return;
+        const chainId = chainHex ? String(parseInt(chainHex, 16)) : '1';
+        const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId})`;
+        const native = await readNativeBalance(provider, walletState.address);
+        setConnectedWallet(walletState.address, label, chainId, native, networkIdForChain(chainId, label), walletState.contractTxHash);
+      });
+    }
+
+    function utf8ToHex(text) {
+      const bytes = new TextEncoder().encode(text);
+      return '0x' + Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function linkWalletOnServer(provider, address) {
+      const nonce = await api('/api/linked-wallets/nonce');
+      const message = nonce.message;
+      const hex = utf8ToHex(message);
+      let signature;
+      try {
+        signature = await provider.request({ method: 'personal_sign', params: [hex, address] });
+      } catch (err) {
+        if (err && Number(err.code) === 4001) throw new Error('The signature request was rejected in Trust Wallet.');
+        signature = await provider.request({ method: 'personal_sign', params: [message, address] });
+      }
+      if (!signature) throw new Error('Trust Wallet did not return a signature.');
+      await api('/api/linked-wallets/connect', {
+        method: 'POST',
+        body: JSON.stringify({
+          network: 'ethereum',
+          address,
+          signature,
+          walletName: 'Trust Wallet'
+        })
+      });
+    }
+
+    async function readNativeBalance(provider, accountAddress) {
+      try {
+        const hex = await provider.request({ method: 'eth_getBalance', params: [accountAddress, 'latest'] });
+        return Number(BigInt(hex) / 10n ** 14n) / 10000;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function ethToWeiHex(ethAmount) {
+      const clean = String(ethAmount ?? '0').trim();
+      if (!/^\d+(\.\d+)?$/.test(clean)) {
+        throw new Error('Enter a valid non-negative ETH amount.');
+      }
+      const [wholePart, fracPart = ''] = clean.split('.');
+      const whole = BigInt(wholePart || '0') * 10n ** 18n;
+      const fracPadded = (fracPart + '0'.repeat(18)).slice(0, 18);
+      const wei = whole + BigInt(fracPadded || '0');
+      return '0x' + wei.toString(16);
+    }
+
+    function normalizeCalldataHex(rawInput) {
+      const trimmed = String(rawInput ?? '').trim();
+      if (!trimmed) return '0x';
+      if (!/^0x[0-9a-fA-F]+$/.test(trimmed)) {
+        throw new Error('Calldata must be ABI-encoded hex starting with 0x.');
+      }
+      if (trimmed.length % 2 !== 0) {
+        throw new Error('Hex calldata must have an even number of characters.');
+      }
+      return trimmed.toLowerCase();
+    }
+
+    async function waitForTrustProvider() {
+      const started = Date.now();
+      while (Date.now() - started < 1200) {
+        window.dispatchEvent(new Event('eip6963:requestProvider'));
+        const provider = getInjectedTrustProvider();
+        if (provider) return provider;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      return null;
+    }
+
+    async function connectTrustWalletFlow() {
+      const connectBtn = $('connectWalletBtn');
+      if (connectBtn) {
+        connectBtn.disabled = true;
+        connectBtn.textContent = 'Connecting...';
+      }
+      try {
+        const provider = await waitForTrustProvider();
+        if (!provider) {
+          throw new Error('Trust Wallet was not detected. Open this page in the Trust Wallet app, then tap Connect.');
+        }
+        activeProvider = provider;
+        bindProviderEvents(provider);
+        const accounts = await provider.request({ method: 'eth_requestAccounts' });
+        const address = Array.isArray(accounts) && accounts[0] ? accounts[0] : '';
+        if (!address) throw new Error('No account returned by Trust Wallet.');
+        const chainHex = await provider.request({ method: 'eth_chainId' }).catch(() => '0x1');
+        const chainId = String(parseInt(chainHex, 16) || 1);
+        const native = await readNativeBalance(provider, address);
+        const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId})`;
+        setConnectedWallet(address, label, chainId, native, networkIdForChain(chainId, label), walletState.contractTxHash, true);
+        showContractNotice('Connected ' + shortAddr(address) + ' on ' + (CHAINS[chainId] || 'Chain ' + chainId) + '.');
+      } catch (err) {
+        const msg = err && err.message ? err.message : 'Trust Wallet did not connect.';
+        showContractNotice(msg, true);
+        renderWalletState();
+        const status = $('contractStatus');
+        const statusText = $('walletStatusText');
+        if (status) status.textContent = msg;
+        if (statusText) statusText.textContent = 'Trust Wallet did not connect';
+      } finally {
+        if (connectBtn) connectBtn.disabled = false;
+      }
+    }
+
+    function paintBalances(dash) {
+      const source = dash || lastDash;
+      if (!source || !source.portfolio) return;
+      $('cash').textContent = displayMoney(source.portfolio.cash);
+      const availableEl = $('available');
+      const pendingEl = $('pending');
+      if (availableEl) availableEl.textContent = displayMoney(source.portfolio.available);
+      if (pendingEl) pendingEl.textContent = displayMoney(source.portfolio.pendingWithdrawal);
+      const summary = source.summary || {};
+      const total = $('deskTotalBalance');
+      const pnl = $('deskPnl');
+      const orders = $('deskOrders');
+      const deposits = $('deskDeposits');
+      if (total) total.textContent = displayMoney(source.portfolio.cash);
+      if (deposits) deposits.textContent = displayMoney(summary.deposits || 0);
+      if (orders) orders.textContent = String(summary.orders || 0);
+      if (pnl) {
+        const value = Number(summary.pnl || 0);
+        pnl.textContent = displayMoney(value);
+        pnl.style.color = value < 0 ? '#f87171' : '#3ddc97';
+      }
+      const rate = $('deskRate');
+      const ring = $('deskRing');
+      if (rate && ring) {
+        const arc = 2 * Math.PI * 42;
+        ring.setAttribute('stroke-dasharray', '0 ' + arc.toFixed(2));
+        rate.textContent = '—';
+      }
+    }
+
+    function renderWalletState() {
+      const dot = $('walletDot');
+      const statusText = $('walletStatusText');
+      const connectBtn = $('connectWalletBtn');
+      const linkBtn = $('linkServerWalletBtn');
+      const disconnectBtn = $('disconnectWalletBtn');
+      const withdrawAddr = $('withdrawWalletDisplay');
+      const contractStatus = $('contractStatus');
+
+      if (walletState.connected && walletState.address) {
+        dot.classList.add('connected');
+        statusText.textContent = `Trust Wallet: ${shortAddr(walletState.address)}`;
+        connectBtn.textContent = 'Reconnect Trust Wallet';
+        const canSign = walletState.hasProvider !== false && !!getTrustWalletProvider();
+        if (linkBtn) linkBtn.disabled = !canSign;
+        disconnectBtn.classList.remove('hidden');
+        const balSuffix = walletState.native != null && !balanceHidden
+          ? ` · ${walletState.native.toFixed(4)} ${walletState.chainId === '1' ? 'ETH' : 'native'}`
+          : '';
+        contractStatus.textContent = `${walletState.network || 'Wallet'} · Trust Wallet connected${balSuffix}`;
+        if (withdrawAddr && !withdrawAddr.value && /^0x[a-fA-F0-9]{40}$/.test(walletState.address || '')) {
+          withdrawAddr.value = walletState.address;
+          if ($('withdrawNetwork')) $('withdrawNetwork').value = 'ethereum';
+        }
+      } else {
+        dot.classList.remove('connected');
+        statusText.textContent = 'Trust Wallet disconnected';
+        connectBtn.textContent = 'Connect Trust Wallet';
+        if (linkBtn) linkBtn.disabled = true;
+        disconnectBtn.classList.add('hidden');
+        contractStatus.textContent = 'Wallet not connected';
+      }
+    }
+
+    function networkIdForChain(chainId, label) {
+      if (String(chainId) === '1') return 'ethereum';
+      const known = {
+        ethereum: 'ethereum',
+        bitcoin: 'bitcoin',
+        solana: 'solana',
+        xrp: 'xrp',
+        stellar: 'stellar',
+        zcash: 'zcash'
+      };
+      return known[String(label || '').trim().toLowerCase()] || '';
+    }
+
+    function setConnectedWallet(address, networkLabel, chainId = '', native = null, networkId = '', contractTxHash = '', hasProvider = true) {
+      walletState = {
+        connected: true,
+        address: address.trim(),
+        network: networkLabel,
+        networkId: networkId || networkIdForChain(chainId, networkLabel),
+        chainId: String(chainId || ''),
+        native,
+        contractTxHash: contractTxHash || '',
+        hasProvider: hasProvider !== false
+      };
+      localStorage.setItem('trust_wallet_session', JSON.stringify(walletState));
+      renderWalletState();
+      const walletError = $('walletError');
+      if (walletError) walletError.classList.add('hidden');
+    }
+
+    async function disconnectWallet() {
+      if (wcProvider && wcProvider.session) {
+        try { await wcProvider.disconnect(); } catch (_) {}
+      }
+      activeProvider = null;
+      walletState = { connected: false, address: '', network: '', networkId: '', chainId: '', native: null, contractTxHash: '' };
+      localStorage.removeItem('trust_wallet_session');
+      renderWalletState();
+    }
+
+    // CoinGecko + Kraken market logic
+    async function cg(path) {
+      const res = await fetch('https://api.coingecko.com/api/v3' + path, { headers: { accept: 'application/json' } });
+      if (!res.ok) throw new Error(res.status === 429 ? 'CoinGecko is rate-limiting. Showing Kraken instead.' : 'CoinGecko returned ' + res.status);
+      return res.json();
+    }
+
+    async function kraken(path) {
+      const res = await fetch('https://api.kraken.com/0/public/' + path);
+      const body = await res.json();
+      if (!res.ok || (body.error && body.error.length)) throw new Error('Kraken market data failed.');
+      return body.result;
+    }
+
+    async function loadQuotes() {
+      const activeCoins = TICKER_COINS.map(sym => [sym, DEPOSITS[sym]]);
+      const ids = activeCoins.map(([, meta]) => meta.id).join(',');
+      try {
+        const rows = await cg('/coins/markets?vs_currency=usd&ids=' + ids + '&price_change_percentage=24h');
+        quotes = activeCoins.map(([symbol, meta]) => {
+          const row = rows.find(item => item.id === meta.id) || {};
+          return {
+            id: meta.id,
+            symbol,
+            name: row.name || symbol,
+            price: Number(row.current_price || 0),
+            change: row.price_change_percentage_24h,
+            cap: row.market_cap,
+            volume: Number(row.total_volume || 0),
+            high: Number(row.high_24h || 0),
+            low: Number(row.low_24h || 0),
+            source: 'CoinGecko'
+          };
+        });
+      } catch (err) {
+        const pairs = { bitcoin: 'XBTUSD', ethereum: 'ETHUSD', solana: 'SOLUSD', ripple: 'XRPUSD', zcash: 'ZECUSD' };
+        const result = await kraken('Ticker?pair=' + Object.values(pairs).join(','));
+        const keys = { XXBTZUSD: 'bitcoin', XBTUSD: 'bitcoin', XETHZUSD: 'ethereum', ETHUSD: 'ethereum', SOLUSD: 'solana', XXRPZUSD: 'ripple', XRPUSD: 'ripple', XZECZUSD: 'zcash', ZECUSD: 'zcash' };
+        const byId = {};
+        Object.entries(result).forEach(([key, ticker]) => { if (keys[key]) byId[keys[key]] = ticker; });
+        quotes = activeCoins.map(([symbol, meta]) => {
+          const ticker = byId[meta.id];
+          const price = ticker ? Number(ticker.c[0]) : 0;
+          return {
+            id: meta.id,
+            symbol,
+            name: symbol,
+            price,
+            change: null,
+            cap: null,
+            volume: ticker ? Number(ticker.v[1]) * price : 0,
+            high: ticker ? Number(ticker.h[1]) : 0,
+            low: ticker ? Number(ticker.l[1]) : 0,
+            source: 'Kraken',
+            notice: err.message
+          };
+        });
+      }
+      renderTickerBar();
+      syncTradeSummary();
+      renderActiveTradesAndMovements(lastDash);
+      seedVirtualTape();
+    }
+
+    async function loadChart() {
+      try {
+        const payload = await cg('/coins/' + selected + '/market_chart?vs_currency=usd&days=' + days);
+        const vols = payload.total_volumes || [];
+        chart = {
+          source: 'CoinGecko',
+          points: (payload.prices || [])
+            .map((entry, i) => ({ t: entry[0], price: entry[1], volume: vols[i] ? vols[i][1] : 0 }))
+            .filter(p => Number.isFinite(p.price))
+        };
+      } catch (_) {
+        const interval = { '1': 15, '7': 60, '30': 240, '90': 1440 }[days] || 60;
+        const take = { '1': 96, '7': 168, '30': 180, '90': 90 }[days] || 168;
+        const pair = { bitcoin: 'XBTUSD', ethereum: 'ETHUSD', solana: 'SOLUSD', ripple: 'XRPUSD', zcash: 'ZECUSD' }[selected] || 'XBTUSD';
+        const result = await kraken('OHLC?pair=' + pair + '&interval=' + interval);
+        const series = Object.entries(result).find(([key]) => key !== 'last')?.[1] || [];
+        chart = {
+          source: 'Kraken',
+          points: series.slice(-take).map(row => ({ t: row[0] * 1000, price: Number(row[4]), volume: Number(row[6]) * Number(row[4]) }))
+        };
+      }
+      renderMarketChart();
+    }
+
+    async function refreshChart() {
+      try { await loadChart(); } catch (_) {}
+    }
+
+    async function refreshAll() {
+      try {
+        await loadQuotes();
+        await loadChart();
+        $('feedStatus').textContent = (quotes[0] && quotes[0].source) ? `${quotes[0].source} Feed` : 'Live Market Feed';
+      } catch (_) {
+        $('feedStatus').textContent = 'Feed Standby';
+      }
+    }
+
+    function renderTickerBar() {
+      const bar = $('tickerBar');
+      if (!quotes.length) return;
+      bar.innerHTML = quotes.map(q => {
+        const chg = Number(q.change);
+        const hasChg = Number.isFinite(chg);
+        const cls = hasChg ? (chg >= 0 ? 'up' : 'down') : '';
+        const chgText = hasChg ? `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%` : q.source;
+        const active = q.id === selected ? 'active' : '';
+        return `
+          <button type="button" class="ticker-card ${active}" data-coin="${escapeHtml(q.id)}">
+            <div class="ticker-top">
+              <span>${escapeHtml(q.symbol)}/USD</span>
+              <span class="${cls}">${escapeHtml(chgText)}</span>
+            </div>
+            <div class="ticker-price">${q.price ? money(q.price) : '—'}</div>
+            <div class="ticker-sub">
+              <span>${escapeHtml(q.source)}</span>
+              <span>Vol ${q.volume ? '$' + (q.volume / 1e6).toFixed(1) + 'M' : '—'}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+      bar.querySelectorAll('.ticker-card').forEach(btn => {
+        btn.onclick = () => {
+          selected = btn.getAttribute('data-coin');
+          $('tradePairSelect').value = selected;
+          renderTickerBar();
+          syncTradeSummary();
+          renderActiveTradesAndMovements(lastDash);
+          refreshChart();
+        };
+      });
+    }
+
+    function renderRangeTabs() {
+      const wrap = $('rangeTabs');
+      wrap.innerHTML = RANGES.map(([val, label]) =>
+        `<button type="button" class="tab ${days === val ? 'active' : ''}" data-days="${val}">${label}</button>`
+      ).join('');
+      wrap.querySelectorAll('.tab').forEach(b => {
+        b.onclick = () => {
+          days = b.getAttribute('data-days');
+          renderRangeTabs();
+          refreshChart();
+        };
+      });
+    }
+
+    function renderMarketChart() {
+      const svg = $('marketPriceChart');
+      const activeQuote = quotes.find(q => q.id === selected);
+      $('marketChartTitle').textContent = `${activeQuote ? activeQuote.symbol : selected.toUpperCase()}/USD (${days}D)`;
+      $('marketSourceMeta').textContent = chart
+        ? `Source: ${chart.source} · ${chart.points.length} ticks`
+        : 'Source: loading...';
+
+      if (!chart || !chart.points.length) {
+        svg.innerHTML = `<text x="300" y="100" text-anchor="middle" fill="#8296b8" font-size="13">Loading market series...</text>`;
+        return;
+      }
+      const w = 600, h = 190, pad = 20;
+      const prices = chart.points.map(p => p.price);
+      const minV = Math.min(...prices);
+      const maxV = Math.max(...prices);
+      const span = maxV - minV || 1;
+      const isUp = prices[prices.length - 1] >= prices[0];
+      const stroke = isUp ? '#10b981' : '#ef4444';
+      const fill = isUp ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.14)';
+
+      const pts = prices.map((v, i) => {
+        const x = pad + (i / Math.max(1, prices.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((v - minV) / span) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      const areaPts = `${pad},${h - pad} ${pts.join(' ')} ${w - pad},${h - pad}`;
+      svg.innerHTML = `
+        <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#1e2d47" stroke-width="1.2" />
+        <polygon points="${areaPts}" fill="${fill}" />
+        <polyline points="${pts.join(' ')}" fill="none" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+      `;
+    }
+
+    function pushTapeTick() {
+      const tape = $('virtualTape');
+      if (!tape) return;
+      const base = quotes.find(q => q.id === selected) || quotes[0];
+      const sym = base ? base.symbol : 'ETH';
+      const basePrice = base && base.price ? base.price : 2500;
+      const jitter = (Math.random() - 0.49) * 0.004 * basePrice;
+      const px = Math.max(0.01, basePrice + jitter);
+      const qty = (Math.random() * 2.4 + 0.05).toFixed(2);
+      const sideBuy = Math.random() > 0.45;
+      const now = new Date().toLocaleTimeString([], { hour12: false });
+      const row = document.createElement('div');
+      row.className = 'tape-row';
+      row.innerHTML = `
+        <span><strong class="${sideBuy ? 'up' : 'down'}">${sideBuy ? 'BUY' : 'SELL'}</strong> ${escapeHtml(sym)}</span>
+        <span>${qty}</span>
+        <span>${px >= 10 ? px.toFixed(2) : px.toFixed(4)}</span>
+        <span class="muted">${now}</span>
+      `;
+      tape.prepend(row);
+      while (tape.children.length > 14) tape.removeChild(tape.lastChild);
+    }
+
+    function seedVirtualTape() {
+      const tape = $('virtualTape');
+      if (!tape || tape.children.length) return;
+      for (let i = 0; i < 8; i++) pushTapeTick();
+      if (!tapeTimer) tapeTimer = setInterval(pushTapeTick, 2400);
+    }
+
+    function renderCharts(dash) {
+      const cashVal = Number(dash.portfolio?.cash || 0);
+      const availVal = Number(dash.portfolio?.available || 0);
+      const trades = Array.isArray(dash.trades) ? dash.trades : [];
+      const marketSeries = chart && chart.points && chart.points.length
+        ? chart.points.slice(-16).map(p => p.price)
+        : null;
+      const history = Array.isArray(dash.equitySeries) && dash.equitySeries.length
+        ? dash.equitySeries.map(Number)
+        : (marketSeries || [cashVal * 0.75 || 100, cashVal * 0.85 || 140, cashVal * 0.92 || 180, availVal || cashVal || 220]);
+
+      const eqSvg = $('equityChart');
+      const w = 420, h = 190, pad = 22;
+      const minV = Math.min(...history);
+      const maxV = Math.max(...history);
+      const span = maxV - minV || 1;
+      const pts = history.map((v, i) => {
+        const x = pad + (i / Math.max(1, history.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((v - minV) / span) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      const areaPts = `${pad},${h - pad} ${pts.join(' ')} ${w - pad},${h - pad}`;
+      $('equityLatest').textContent = balanceHidden ? MASK : money(history[history.length - 1]);
+      eqSvg.innerHTML = `
+        <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#1e2d47" stroke-width="1.5" />
+        <polygon points="${areaPts}" fill="rgba(59, 130, 246, 0.14)" />
+        <polyline points="${pts.join(' ')}" fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+      `;
+
+      const volSvg = $('volumeChart');
+      const bars = trades.length
+        ? trades.slice(-6).map(t => ({ label: t.pair || t.symbol || 'Trade', val: Number(t.amount || t.volume || 0) }))
+        : (chart && chart.points && chart.points.length
+            ? chart.points.slice(-6).map((p, idx) => ({ label: `#${idx + 1}`, val: Number(p.volume || p.price || 0) }))
+            : (dash.activities || []).slice(0, 6).reverse().map((a, idx) => ({
+                label: a.activity || `#${idx + 1}`,
+                val: Number(a.amount || 0)
+              })));
+      const totalVol = bars.reduce((acc, b) => acc + (b.val || 0), 0);
+      $('volumeTotal').textContent = balanceHidden ? MASK : (totalVol > 1e6 ? '$' + (totalVol / 1e6).toFixed(2) + 'M' : money(totalVol));
+      if (!bars.length) {
+        volSvg.innerHTML = `<text x="210" y="100" text-anchor="middle" fill="#8296b8" font-size="13">No trade volume data yet</text>`;
+        return;
+      }
+      const maxBar = Math.max(...bars.map(b => b.val), 1);
+      const slotW = (w - pad * 2) / bars.length;
+      const barW = Math.max(14, slotW * 0.56);
+      volSvg.innerHTML =
+        `<line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#1e2d47" stroke-width="1.5" />` +
+        bars.map((b, i) => {
+          const bh = Math.max(4, (b.val / maxBar) * (h - pad * 2 - 14));
+          const x = pad + i * slotW + (slotW - barW) / 2;
+          const y = h - pad - bh;
+          return `
+            <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="5" fill="#3b82f6" />
+            <text x="${(x + barW / 2).toFixed(1)}" y="${h - 5}" text-anchor="middle" fill="#8296b8" font-size="10">${escapeHtml(String(b.label).slice(0, 7))}</text>
+          `;
+        }).join('');
+    }
+
+    function renderProofOfTrades(dash) {
+      const proofs = Array.isArray(dash.proofOfTrades) && dash.proofOfTrades.length
+        ? dash.proofOfTrades
+        : Array.isArray(dash.trades)
+          ? dash.trades
+          : [];
+
+      if (!proofs.length) {
+        $('tradeProofs').innerHTML = '<p class="muted">No trade proofs recorded yet.</p>';
+        return;
+      }
+
+      $('tradeProofs').innerHTML =
+        '<table><thead><tr><th>Pair / Action</th><th>Amount</th><th>Tx Proof</th><th>Status</th></tr></thead><tbody>' +
+        proofs.map(p => {
+          const label = p.pair || p.market || p.activity || 'Trade';
+          const amt = displayMoney(p.amount ?? p.value ?? 0);
+          const txHash = p.txHash || p.proofHash || p.hash || p.txId || '';
+          const status = p.status || 'Verified';
+          return `<tr>
+            <td>${escapeHtml(label)}</td>
+            <td>${amt}</td>
+            <td class="mono">${escapeHtml(shortHash(txHash))}</td>
+            <td><span class="badge-proof">${escapeHtml(status)}</span></td>
+          </tr>`;
+        }).join('') +
+        '</tbody></table>';
+    }
+
+    function renderActivity(dash) {
+      const rows = (dash && dash.activities) || [];
+      $('activity').innerHTML = rows.length
+        ? '<table><thead><tr><th>Activity</th><th>Status</th><th>Amount</th></tr></thead><tbody>' +
+          rows.map(item =>
+            '<tr><td>' + escapeHtml(item.activity) +
+            '</td><td>' + escapeHtml(item.status) +
+            '</td><td>' + displayMoney(item.amount) + '</td></tr>'
+          ).join('') +
+          '</tbody></table>'
+        : '<p class="muted">No activity yet.</p>';
+    }
+
+    $('tabBuy').onclick = () => setTradeSide('buy');
+    $('tabSell').onclick = () => setTradeSide('sell');
+    $('tradePairSelect').addEventListener('change', () => {
+      selected = $('tradePairSelect').value;
+      renderTickerBar();
+      syncTradeSummary();
+      renderActiveTradesAndMovements(lastDash);
+      refreshChart();
+    });
+    $('tradeOrderType').addEventListener('change', () => {
+      $('tradeLimitPriceBox').classList.toggle('hidden', $('tradeOrderType').value !== 'limit');
+      syncTradeSummary();
+    });
+    $('tradeAmountUsd').addEventListener('input', syncTradeSummary);
+    $('tradeLimitPrice').addEventListener('input', syncTradeSummary);
+
+    $('tradeFilterTabs').querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeTradeFilter = btn.getAttribute('data-filter') || 'all';
+        $('tradeFilterTabs').querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
+        renderActiveTradesAndMovements(lastDash);
+      });
+    });
+
+    $('tradeSessionForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const coinId = $('tradePairSelect').value;
+      const q = quotes.find(item => item.id === coinId);
+      const sym = q ? q.symbol : (coinId === 'ripple' ? 'XRP' : coinId.slice(0, 3).toUpperCase());
+      const pair = `${sym}/USD`;
+      const orderType = $('tradeOrderType').value;
+      const amount = Number($('tradeAmountUsd').value);
+      const limitPrice = orderType === 'limit' ? Number($('tradeLimitPrice').value) : (q ? q.price : 0);
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        return showTradeNotice('Enter a valid order size in USD.', 'error');
+      }
+      if (orderType === 'limit' && (!Number.isFinite(limitPrice) || limitPrice <= 0)) {
+        return showTradeNotice('Enter a valid limit price.', 'error');
+      }
+      if (tradeSide === 'buy') {
+        const available = Number(lastDash && lastDash.portfolio ? lastDash.portfolio.available : 0);
+        if (!(available > 0) || amount > available) {
+          return showTradeNotice('Buy orders need credited funds. Available balance is not enough.', 'error');
+        }
+      }
+
+      const execPrice = orderType === 'limit' ? limitPrice : (q && q.price ? q.price : limitPrice);
+      const units = execPrice > 0 ? (amount / execPrice) : 0;
+
+      try {
+        const res = await api('/api/trades', {
+          method: 'POST',
+          body: JSON.stringify({
+            side: tradeSide,
+            pair,
+            symbol: sym,
+            orderType,
+            amount,
+            price: execPrice,
+            units
+          })
+        });
+        $('tradeAmountUsd').value = '';
+        syncTradeSummary();
+        showTradeNotice(
+          res.message || `${tradeSide.toUpperCase()} ${units.toFixed(6)} ${sym} (${money(amount)}) executed at ${execPrice ? money(execPrice) : 'market'}.`,
+          'ok'
+        );
+        await openAccount();
+      } catch (err) {
+        showTradeNotice(err.message || 'Trade could not be saved.', 'error');
+      }
+    });
+
+    $('balanceStats').onclick = () => {
+      balanceHidden = !balanceHidden;
+      $('balanceStats').setAttribute('aria-pressed', String(balanceHidden));
+      $('balanceStats').setAttribute('aria-label', balanceHidden ? 'Show balance' : 'Hide balance');
+      $('balanceHint').textContent = balanceHidden ? 'Tap the balance to show it.' : 'Tap the balance to hide it.';
+      paintBalances();
+      renderWalletState();
+      if (lastDash) {
+        renderActiveTradesAndMovements(lastDash);
+        renderCharts(lastDash);
+        renderProofOfTrades(lastDash);
+        renderActivity(lastDash);
+      }
+    };
+    $('balanceStats').onkeydown = (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        $('balanceStats').click();
+      }
+    };
+
+    $('tabLogin').onclick = () => {
+      clearGateError();
+      $('tabLogin').classList.add('active');
+      $('tabRegister').classList.remove('active');
+      $('loginForm').classList.remove('hidden');
+      $('registerForm').classList.add('hidden');
+    };
+    $('tabRegister').onclick = () => {
+      clearGateError();
+      $('tabRegister').classList.add('active');
+      $('tabLogin').classList.remove('active');
+      $('registerForm').classList.remove('hidden');
+      $('loginForm').classList.add('hidden');
+    };
+
+    $('tabDeposit').onclick = () => {
+      clearActionNotice();
+      $('tabDeposit').classList.add('active');
+      $('tabWithdraw').classList.remove('active');
+      $('depositForm').classList.remove('hidden');
+      $('withdrawForm').classList.add('hidden');
+    };
+    $('tabWithdraw').onclick = () => {
+      clearActionNotice();
+      $('tabWithdraw').classList.add('active');
+      $('tabDeposit').classList.remove('active');
+      $('withdrawForm').classList.remove('hidden');
+      $('depositForm').classList.add('hidden');
+    };
+
+    async function copyAcceptedEth() {
+      const ok = await copyText(ACCEPTED_ETH);
+      showContractNotice(ok ? 'Ethereum address copied.' : ACCEPTED_ETH, !ok);
+    }
+
+    function scrollToTrading() {
+      const panel = $('liveTradePanel');
+      if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    const deskStart = $('deskStartTrading');
+    const deskTrade = $('deskTradeNow');
+    if (deskStart) deskStart.onclick = scrollToTrading;
+    if (deskTrade) deskTrade.onclick = scrollToTrading;
+
+    $('connectWalletBtn').onclick = connectTrustWalletFlow;
+    $('copyEthTopBtn').onclick = copyAcceptedEth;
+
+    const linkServerWalletBtn = $('linkServerWalletBtn');
+if (linkServerWalletBtn) linkServerWalletBtn.onclick = async () => {
+      const provider = getTrustWalletProvider();
+      if (!provider || !walletState.connected || !walletState.address) {
+        return showContractNotice('Connect Trust Wallet first.', true);
+      }
+      try {
+        await linkWalletOnServer(provider, walletState.address);
+        showContractNotice('Trust Wallet signature verified and linked to account.');
+      } catch (err) {
+        showContractNotice(err.message || 'Wallet link failed.', true);
+      }
+    };
+
+    $('disconnectWalletBtn').onclick = () => {
+      disconnectWallet();
+      showActionNotice('Trust Wallet disconnected.');
+    };
+
+    function renderDepositAddress() {
+      const box = $('depositAddressBox');
+      const id = $('depositNetwork').value;
+      let row = depositNetworks.find(item => item.id === id);
+      if (id === 'ethereum') row = { id: 'ethereum', name: 'Ethereum', address: ACCEPTED_ETH };
+      if (!row || !row.address) {
+        box.classList.add('hidden');
+        box.replaceChildren();
+        return;
+      }
+      box.classList.remove('hidden');
+      box.replaceChildren();
+      const line = document.createElement('p');
+      line.textContent = `Send ${row.name} to this address. Minimum deposit is $100.`;
+      const addr = document.createElement('p');
+      addr.className = 'mono';
+      addr.textContent = row.address;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn';
+      button.textContent = 'Copy address';
+      button.addEventListener('click', async () => {
+        const ok = await copyText(row.address);
+        showActionNotice(ok ? 'Address copied.' : row.address, !ok);
+      });
+      box.append(line, addr, button);
+    }
+
+    async function loadDepositAddresses() {
+      try {
+        const data = await api('/api/deposit-addresses');
+        depositNetworks = data.networks || [];
+        renderDepositAddress();
+      } catch (_) {}
+    }
+
+    $('depositNetwork').addEventListener('change', renderDepositAddress);
+
+    $('depositForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearActionNotice();
+      const amount = Number($('depositAmount').value);
+      const network = $('depositNetwork').value;
+      if (!Number.isFinite(amount) || amount < 100) {
+        return showActionNotice('Minimum deposit is $100.', true);
+      }
+      try {
+        const result = await api('/api/funding-request', {
+          method: 'POST',
+          body: JSON.stringify({ amount, network })
+        });
+        $('depositAmount').value = '';
+        renderDepositAddress();
+        showActionNotice(`Deposit request of ${money(amount)} submitted. Send ${network} to ${network === 'ethereum' ? ACCEPTED_ETH : result.depositAddress}.`);
+        await openAccount();
+      } catch (err) {
+        showActionNotice(err.message, true);
+      }
+    });
+
+    $('withdrawForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearActionNotice();
+      const amount = Number($('withdrawAmount').value);
+      const network = $('withdrawNetwork').value;
+      const walletAddress = $('withdrawWalletDisplay').value.trim();
+      if (!Number.isFinite(amount) || amount <= 0) {
+        return showActionNotice('Enter a valid withdrawal amount.', true);
+      }
+      if (!walletAddress) {
+        return showActionNotice('Enter the wallet address that should receive the withdrawal.', true);
+      }
+      try {
+        await api('/api/withdrawals', {
+          method: 'POST',
+          body: JSON.stringify({ amount, walletAddress, network })
+        });
+        $('withdrawAmount').value = '';
+        showActionNotice(`Withdrawal request of ${money(amount)} to ${shortAddr(walletAddress)} submitted.`);
+        await openAccount();
+      } catch (err) {
+        showActionNotice(err.message, true);
+      }
+    });
+
+    async function loadRecurring() {
+      try {
+        const data = await api('/api/recurring-transactions');
+        const items = data.items || [];
+        if (!items.length) {
+          $('recurringList').innerHTML = '<p class="muted">No bots yet.</p>';
+          return;
+        }
+        $('recurringList').innerHTML =
+          '<table><thead><tr><th>Bot</th><th>Capital</th><th>Market</th><th>Schedule</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+          items.map(r => {
+            const safeId = encodeURIComponent(String(r.id ?? ''));
+            return `
+            <tr>
+              <td>${escapeHtml(r.label)}</td>
+              <td>${displayMoney(r.amount)}</td>
+              <td>${escapeHtml(r.network || '—')}</td>
+              <td>Every ${escapeHtml(r.interval_count)} ${escapeHtml(r.interval_unit)}</td>
+              <td><span class="badge-proof">${escapeHtml(r.status)}</span></td>
+              <td>
+                ${r.status === 'active'
+                  ? `<button class="btn" type="button" data-rec-id="${safeId}" data-rec-action="pause">Pause</button>`
+                  : r.status === 'paused'
+                    ? `<button class="btn" type="button" data-rec-id="${safeId}" data-rec-action="resume">Resume</button>`
+                    : '—'}
+              </td>
+            </tr>
+          `;
+          }).join('') +
+          '</tbody></table>';
+      } catch (_) {}
+    }
+
+    $('recurringList').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-rec-id][data-rec-action]');
+      if (!btn) return;
+      const id = btn.getAttribute('data-rec-id');
+      const action = btn.getAttribute('data-rec-action');
+      try {
+        await api(`/api/recurring-transactions/${id}/${action}`, { method: 'POST' });
+        await loadRecurring();
+      } catch (err) {
+        showActionNotice(err.message, true);
+      }
+    });
+
+    function showBotNotice(message, isError) {
+      const el = $('botNotice');
+      el.textContent = message;
+      el.classList.toggle('error', !!isError);
+      el.classList.remove('hidden');
+    }
+
+    $('recurringForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const amount = Number($('recAmount').value);
+      const available = Number(lastDash && lastDash.portfolio ? lastDash.portfolio.available : 0);
+      if (!Number.isFinite(amount) || amount < 2000) {
+        return showBotNotice('The minimum trading capital for a bot is $2,000.', true);
+      }
+      if (available < 2000 || amount > available) {
+        return showBotNotice('Available balance is ' + money(available) + '. A bot cannot start until an admin has credited at least $2,000 and the balance covers this capital.', true);
+      }
+      try {
+        await api('/api/recurring-transactions', {
+          method: 'POST',
+          body: JSON.stringify({
+            label: $('recLabel').value.trim(),
+            amount,
+            actionType: 'bot',
+            pair: $('recPair').value,
+            intervalUnit: $('recIntervalUnit').value,
+            intervalCount: 1
+          })
+        });
+        $('recurringForm').reset();
+        showBotNotice('Bot started with ' + money(amount) + ' of trading capital.');
+        await loadRecurring();
+      } catch (err) {
+        showBotNotice(err.message || 'The bot could not be started.', true);
+      }
+    });
+
+    async function restoreWalletSession() {
+      const injected = getInjectedTrustProvider();
+      if (injected) {
+        activeProvider = injected;
+        bindProviderEvents(injected);
+        try {
+          const accounts = await injected.request({ method: 'eth_accounts' });
+          if (accounts && accounts[0]) {
+            const chainHex = await injected.request({ method: 'eth_chainId' }).catch(() => '0x1');
+            const chainId = String(parseInt(chainHex, 16) || 1);
+            const native = await readNativeBalance(injected, accounts[0]);
+            const label = CHAINS[chainId] ? `Trust Wallet (${CHAINS[chainId]})` : `Trust Wallet (Chain ${chainId})`;
+            setConnectedWallet(accounts[0], label, chainId, native, networkIdForChain(chainId, label), walletState.contractTxHash, true);
+            return;
+          }
+        } catch (_) {}
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') restoreWalletSession();
+    });
+
+    async function openAccount() {
+      const me = await api('/api/me');
+      if (!me.authenticated) return;
+      const dash = await api('/api/dashboard');
+      lastDash = dash;
+      clearGateError();
+      $('gate').classList.add('hidden');
+      $('account').classList.remove('hidden');
+      $('logoutBtn').classList.remove('hidden');
+      if (me.user && me.user.role === 'admin') $('adminLink').classList.remove('hidden');
+      $('hello').textContent = 'Dashboard';
+      const accountName = $('deskAccountName');
+      if (accountName && me.user && me.user.name) accountName.textContent = me.user.name;
+      paintBalances(dash);
+      await restoreWalletSession();
+      renderWalletState();
+      renderActiveTradesAndMovements(dash);
+      renderCharts(dash);
+      renderProofOfTrades(dash);
+      renderActivity(dash);
+      await loadRecurring();
+      await loadDepositAddresses();
+    }
+
+    $('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearGateError();
+      try {
+        await api('/api/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: $('loginEmail').value,
+            password: $('loginPassword').value
+          })
+        });
+        await openAccount();
+      } catch (err) {
+        showGateError(err.message);
+      }
+    });
+
+    $('registerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearGateError();
+      try {
+        await api('/api/register', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: $('regName').value,
+            email: $('regEmail').value,
+            password: $('regPassword').value
+          })
+        });
+        await openAccount();
+      } catch (err) {
+        showGateError(err.message);
+      }
+    });
+
+    $('logoutBtn').addEventListener('click', async () => {
+      try { await api('/api/logout', { method: 'POST' }); } catch (_) {}
+      location.href = '/dashboard/apps';
+    });
+
+    syncTradeSummary();
+    renderRangeTabs();
+    openAccount().catch(() => {});
+    refreshAll();
+  </script>
+</body>
+</html>
